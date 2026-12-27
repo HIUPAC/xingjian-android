@@ -1,0 +1,35 @@
+body[data-page=ledger]{background:var(--paper);min-height:100vh}
+.ld{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ld .ldHeading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.ldHeading b{font-size:21px;line-height:1.35}
+.ld .segments{background:#ffffff;padding:5px;border-radius:27px;margin-bottom:16px}
+.ld .segment{font-size:14px;border-radius:24px;padding:7px}
+.ldHero{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;padding:19px 16px;background:linear-gradient(120deg,#e3e3e3,#f8f8f8);border-radius:22px}
+.ldHero small{color:#000000;margin:0 0 4px}
+.ldHero strong{grid-column:1;font-weight:720;font-size:clamp(19px,5.3vw,25px);line-height:1.35}
+.ldHero button{grid-column:2;grid-row:1/3;padding:10px 14px;border-radius:24px}
+.ld .card.menu h3{margin:8px 0}
+.ld .row{gap:10px}
+.ld .row>.ico{opacity:.6}
+.ld .row>b{max-width:42%}
+.ld .ldAvatar,.ld .ldType{background:#ffffff;color:var(--darkInk);display:grid;place-items:center;border-radius:50%;width:39px;height:39px;flex:none;font-weight:640;font-size:17px}
+.ld .ldType{border-radius:13px;background:#ffffff;color:#000000}
+.ldNotice{margin:10px 0 13px;padding:12px 14px;background:#ffffff;color:#000000;font-size:13px;line-height:1.7;border-radius:14px}
+.ldTransfer{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:7px;padding:13px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ldTransfer b{font-size:15px}
+.ldTransfer svg{color:var(--darkInk)}
+.ldTransfer+small{margin:10px 0 0}
+.ld details{margin-top:12px;padding:11px 13px;background:#ffffff;border-radius:14px}
+.ld summary{font-size:13px;cursor:pointer}
+.ldAmounts{margin-top:12px}
+.ldShares{margin:5px 0;border:1px solid #f1f1f1;border-radius:14px;padding:5px 14px;display:grid;grid-template-columns:1fr 1fr;gap:5px 13px}
+.ldShares legend{color:var(--muted);font-size:13px;padding:0 5px}
+.ldShares .check{gap:8px}
+@media(max-width:365px){
+  .ldDates{grid-template-columns:1fr}
+  .ldHero{padding:16px 13px}
+  .ldHero button{padding:10px 12px;font-size:13px}
+  .ldHero button .ico{display:none}
+  .ldTransfer b{grid-column:1/-1;color:#000000}
+  .ld .card{padding-inline:13px}
+}

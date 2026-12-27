@@ -1,0 +1,31 @@
+<resources>
+<style name="SunBaseTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:windowBackground">#FFFFFF</item>
+    <item name="android:statusBarColor">#FFFFFF</item>
+    <item name="android:navigationBarColor">#000000</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:colorAccent">#000000</item>
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:colorControlActivated">#000000</item>
+    <item name="android:textColorPrimary">#000000</item>
+    <item name="android:alertDialogTheme">@style/SunDialog</item>
+</style>
+<style name="AppTheme" parent="SunBaseTheme" />
+<string name="map_title">高德地图 · 网页版</string>
+<style name="SunDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+    <item name="android:colorAccent">#000000</item>
+    <item name="android:windowBackground">@drawable/dialog_bg</item>
+    <item name="android:windowMinWidthMinor">90%</item>
+    <item name="android:textColorPrimary">#000000</item>
+    <item name="android:windowMinWidthMajor">62%</item>
+</style>
+    <string name="product_dates">%1$s　目标日期 %2$s</string>
+    <string name="product_match">已找到 %1$d / %2$d · 点「查找」看下一处，尚未选定</string>
+    <string name="booking_caption">行笺\n核对</string>
+    <string name="booking_details">查看所选日期、人数和规格</string>
+    <style name="SelectionDialog" parent="SunDialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+</resources>

@@ -1,0 +1,56 @@
+/* Private profile and address controls */
+.profileSun,#currentFace,.defaultFace{display:inline-grid;place-items:center;flex:none;overflow:hidden}
+.account .profileSun{width:64px;height:64px}
+.localFace,.defaultFace{width:100%;height:100%;object-fit:cover}
+.defaultFace{color:var(--key);background:linear-gradient(135deg,#f8f8f8,#e3e3e3)}
+.faceEditor{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.faceEditor>div{display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:110px}
+#currentFace{width:82px;height:82px;border-radius:32px;background:white;box-shadow:0 0 0 3px white,var(--float)}
+.placeField,.placeRow{min-width:0;position:relative;flex:1}
+.placeField .placeRow input{padding-inline-end:46px}
+.placeRow>label{display:flex;flex-direction:column}
+.placeRow button.placeSelect{position:absolute;right:0;bottom:1px;color:var(--key);background:transparent;padding:0;min-width:44px;min-height:44px;z-index:1}
+.placePath:not(:empty){color:var(--darkInk);font-size:.78rem;margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
+.placeHits:not([hidden]),.areaList:not(:empty){display:grid;background:#ffffff;border:1px solid #ebebeb;border-radius:22px;padding:3px;margin-top:6px}
+.areaMore,.areaHit{font-size:.85rem;gap:8px;line-height:1.5;text-align:left;color:var(--darkInk);justify-content:flex-start;height:auto;min-height:47px;width:100%;padding:9px 10px;white-space:normal}
+.areaHit small{display:block;color:var(--muted);font-size:.76rem;margin:4px 0 0}
+.journeyCities{align-items:flex-start}
+.journeyCities .sq{margin-top:1.55rem}
+.journeyCities .placeField input{padding-left:10px}
+.journeyCities .placeHits .areaHit svg:last-child{display:none}
+#areaPicker{width:min(100%,600px);max-width:100%;margin:auto auto 0;border-radius:34px 34px 0 0;border:1px solid #fff;
+  background:linear-gradient(#fafafa,#fff);color:var(--ink);padding:0;box-shadow:0 -8px 48px #1919192e;max-height:90vh;max-height:90dvh}
+#areaPicker[open]{display:flex;flex-direction:column}
+#areaPicker::backdrop{background:#00000062;backdrop-filter:blur(6px)}
+#areaPicker .sheetHead{padding:12px var(--gutter);flex:none}
+#areaPicker h2{font-size:1.2rem;margin:0}
+#areaPicker .scroll{padding:0 var(--gutter) 20px;overflow:auto;overscroll-behavior:contain}
+body:has(#areaPicker[open]){overflow:hidden}
+.areaCascade{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.3rem),1fr));align-items:end}
+.areaCascade select{padding:0 6px;font-size:.89rem}
+.areaCurrent{font-size:.9rem;color:var(--key);margin-bottom:10px}
+#areaNet{color:var(--darkInk);font-size:.9rem;line-height:1.6;margin-top:10px}
+.areaTools{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.2rem),1fr))}
+#areaPicker .areaTools button{width:100%;min-height:46px;font-size:.91rem;line-height:1.45;padding:10px 8px}
+#areaPicker .foot{flex:none;padding:12px var(--gutter) max(12px,env(safe-area-inset-bottom))}
+#areaPicker .foot button{width:100%}
+@media(max-width:360px){.journeyCities .placeField input{font-size:.875rem;padding-inline-end:38px}.journeyCities{gap:4px}}
+@media(prefers-reduced-motion:no-preference){body:not([data-still]) #areaPicker[open]{animation:slideArea .36s cubic-bezier(.2,.9,.2,1)}}
+@keyframes slideArea{from{opacity:.45;transform:translateY(42px)}to{opacity:1;transform:none}}
+/* Quotes and product handoff */
+.webMethods,.routeMatch,.bookTarget,.rateEditor,.grantHero>div{display:grid;gap:10px;min-width:0}
+.grantHero,.rateGates{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rateGates{margin:4px 0 12px}
+.rateGates button{flex:1 1 auto;gap:6px}
+.grantHero{padding:16px;background:var(--wash);border-radius:24px;color:var(--darkInk)}
+.grantHero>div{flex:1}
+.grantHero p{font-size:.86rem;color:var(--muted);margin:0}
+.bookTarget{padding:16px;border-radius:24px;background:var(--wash)}
+.bookTarget h3{font-size:1rem;margin:0}
+.bookTarget small{color:var(--muted)}
+.rateEditor label{margin:0}
+#entryCost{display:block;padding:15px;border-radius:21px;background:var(--haze);color:var(--key);font-weight:650}
+.market .mkProblem[hidden],.placeHits[hidden]{display:none}
+.marketSubmit button.full{white-space:normal;overflow-wrap:anywhere}
+.mkQuote .mkHead,.mkQuote .mkActions{min-width:0}
+.market .mkMoney strong{font-variant-numeric:tabular-nums}

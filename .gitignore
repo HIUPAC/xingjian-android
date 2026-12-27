@@ -1,0 +1,46 @@
+# Android / Gradle
+.gradle/
+.kotlin/
+**/build/
+.externalNativeBuild/
+.cxx/
+local.properties
+.idea/
+*.iml
+captures/
+*.apk
+*.aab
+*.idsig
+*.apks
+*.dex
+*.class
+*.hprof
+
+# Never publish personal build inputs, cached inventory or signing material.
+.env
+.env.*
+*.p12
+*.pfx
+*.key
+*.pem
+*.jks
+*.keystore
+*.dpapi
+*.v1
+*.v1.bin
+key.properties
+signing.properties
+secrets.properties
+google-services.json
+app/src/main/assets/native/
+.work/
+dist/
+*.log
+*.tmp
+screenshots-private/
+
+# Local tools
+node_modules/
+__pycache__/
+.DS_Store
+Thumbs.db

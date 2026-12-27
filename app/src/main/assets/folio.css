@@ -1,0 +1,420 @@
+/* 行笺 6 · 墨与纸。照片保留原色。纯色承载信息，折射仅用于控件。 */
+:root{
+  color-scheme:light;color-scheme:only light;
+  --ink:#000;--key:#000;--muted:#000;--line:#0003;--paper:#fff;
+  --soft:#fff;--haze:#fff;--accent:#000;--wash:#fff;
+  --gutter:clamp(16px,5.12vw,24px);
+  --edge:0 0 0 .75px #0000000d,0 4px 16px -9px #0000000d;
+  --float:0 2px 6px #00000009,0 12px 36px -8px #00000017;
+  --glaze:inset .5px 1px .8px #fff,inset -1px -1px 2px #00000009,0 0 0 .64px #1616160a,
+    0 1px 3px #0000000a,0 5px 16px -6px #00000017;
+  --coolGlass:linear-gradient(157deg,#fff 0,#fffffff3 65%,#ffffffdf);
+  --inkCap:linear-gradient(#000,#000);
+  --inkShadow:inset 1px 1px 1px #ffffff40,inset -1px -1px 1px #0000003d,0 2px 3px #0001,0 5px 16px -6px #0004;
+  --tab-bar-accent:#000;
+  --m:8px;--v:12px;--in:16px;--section:24px;
+  --corners:superellipse(1.55);
+}
+html,body,body:is([data-page=plan],[data-page=orders],[data-page=mine],[data-page=market],[data-page=ai]){
+  background:var(--paper);color:var(--ink)}
+html{background:var(--paper)}
+body:is([data-page=plan],[data-page=mine],[data-page=orders]){background:#fff;padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+body:is([data-page=plan],[data-page=mine],[data-page=orders]) #shell:after{height:calc(56px + env(safe-area-inset-bottom));background:linear-gradient(#ffffff00 20%,#ffffff9e 98%)}
+::selection{background:#dedede;color:#000000}
+button,summary,label{font-variant-numeric:tabular-nums}
+button{cursor:pointer}
+button:disabled,button[aria-disabled=true]{cursor:default}
+button.plain{color:#000000}
+button.danger{box-shadow:inset 0 0 0 1px #bfbfbf;font-weight:700}
+h1,h2,h3,b,strong,.price,.number{color:inherit}
+p,small,.hint,.sub{overflow-wrap:anywhere}
+h1,h2,h3{letter-spacing:.012em;text-wrap:pretty}
+b,strong{font-weight:620}
+svg.ico{display:inline-block;flex:none;vertical-align:middle;stroke-width:1.9}
+img,.print,canvas,.scanBanner:after,.exposure,.heroSky,.landing .wkBanner,.planTitle,.wkPass{filter:none}
+#top,.chatHead,.sheetHead{gap:var(--m)}
+#top,body:is([data-page=plan],[data-page=mine],[data-page=orders]) #top{
+  padding-block:14px;min-height:68px;background:none}
+#top .actions{display:flex;align-items:center;gap:var(--m)}
+#top .brand{gap:7px}
+#top .brand .face{width:33px;height:33px;object-fit:contain}
+#top .brand strong{font-size:1.5rem;letter-spacing:.06em}
+#top>b{font-size:1.06rem;font-weight:630}
+#top>strong{font-size:1.44rem;letter-spacing:.014em}
+#top :is(.sq,.topCreate),.chatHead button.sq,.sheetHead button.sq,#sheet .sheetHead .sq,.market button.linkState{
+  min-height:40px;height:40px}
+#top .sq,.chatHead button.sq,.sheetHead button.sq,#sheet .sheetHead .sq{width:40px;min-width:40px;padding:0}
+#top .topCreate{font-size:.9125rem;gap:5px;padding:0 14px}
+#top .sq svg.ico,.sheetHead button.sq svg.ico{width:19px;height:19px}
+#main,#shell,.scroll,.panel,.card,.column,.column>*{min-width:0}
+#shell :is(.panel,.card,.startNote,.wkPanel,.wkIdea,.dayPanel,.walkingMap,.summary,.wayAddress,.liveTurn),
+#sheet :is(.card,.panel){border-radius:24px;corner-shape:var(--corners);background:#fff;border:0;box-shadow:var(--edge)}
+#shell .card.menu,#sheet .card.menu{padding:2px var(--in);margin:12px 0}
+.menu .row{min-height:62px;gap:14px}
+.menu .row>.ico:first-child,.settingsPage .row>.ico:first-child{color:#000000;stroke-width:1.8}
+.menu .row>.ico:last-child{color:#838383}
+.row small,.profile .account small,.settingsPage p,.hint,.sub{color:var(--muted)}
+main .row small{font-size:.821rem;line-height:1.45;margin-top:4px}
+#shell :is(.duo,.actions,.wkActions),#sheet .duo,.mapActions,.wkDayActions{gap:var(--m)}
+#shell :is(.panel,.card)>.between:first-child{margin-top:0}
+#shell button:is(.tint,.light,.primary,.danger,.heroButton):not(.mini):not(.sq):not(.topCreate):not(.inkPress),#sheet .foot button,#areaPicker .foot button{
+  min-height:48px;line-height:1.29}
+#shell button.mini,#sheet .scroll button.mini{min-height:40px;font-size:.875rem}
+#shell .mkActions button,#sheet .mkActions button{gap:6px}
+#shell .market button.linkState{font-size:.818rem;padding:0 13px;gap:6px}
+[data-part]{display:contents}
+[data-part] button.folioPress,[data-part] button.folioMerge{min-width:0}
+#shell [data-material=mist],#sheet [data-material=mist],#areaPicker [data-material=mist]{
+  --glass-tint:#fff;background-color:#fff;color:var(--ink)}
+#shell [data-material=ink],#sheet [data-material=ink],#areaPicker [data-material=ink]{
+  --glass-tint:#000;background-color:#000;color:#fff}
+#shell [data-material=fog],#sheet [data-material=fog],#areaPicker [data-material=fog]{
+  --glass-tint:#fff;background-color:#fff;color:#000}
+/* The date status is a short, static label. Do not repeat a partial word through a lens. */
+#shell .boardingDate .folioBadge{display:inline-flex;align-items:center;font-size:.75rem;line-height:1.5;
+  padding:3px 9px;border-radius:999px;letter-spacing:.02em;white-space:nowrap;font-weight:650;
+  background:#000;color:#fff;box-shadow:var(--inkShadow)}
+.sheetHead button.sq,.chatHead button.sq{flex:none}
+#sheet .sheetHead{padding:12px var(--gutter);min-height:64px}
+#sheet .sheetHead h2{font-size:1.16rem}
+#sheet .scroll{min-height:0;padding-bottom:18px}
+#overlay{background:#00000055;backdrop-filter:blur(9px)}
+#sheet,#areaPicker,.sheetEcho>div{background:#fff;border:0;box-shadow:0 -6px 48px #0001,inset 0 1px 0 #fff}
+#sheet .foot,#areaPicker .foot{background:#ffffffd9;gap:var(--m);border-color:#e6e6e6}
+#sheet .scroll>.menu .row{padding-inline:3px}
+#toast{border:1px solid #0001;background:#fff;color:#000000;border-radius:22px;
+  box-shadow:0 4px 24px #0002;font-size:.9rem;line-height:1.52;font-weight:560}
+@media(prefers-reduced-transparency:reduce){#sheet .foot,#areaPicker .foot{background:#fff}}
+/* Travel is the selected lens. Only one highlight draws: the kit's OR the CSS fallback. */
+:is(.market,.orders,#sheet) :is(.mkKinds,.segments),#shell .mkForm .segments{
+  display:flex;align-items:center;width:100%;gap:4px;padding:4px;border:0;border-radius:28px;corner-shape:round;
+  min-width:0;background:#ffffff;box-shadow:inset 0 .6px 1px #0000000b;overflow:visible}
+:is(.market,.orders,#sheet) :is(.mkKinds,.segments) button,#shell .mkForm .segments button{
+  display:inline-flex;flex-direction:row;flex:1 1 0%;align-items:center;justify-content:center;
+  min-width:0;font-size:.875rem;padding:0 2px;gap:4px;min-height:40px;
+  line-height:1.25;white-space:nowrap;text-align:center;color:#000000;border-radius:999px;font-weight:530}
+:is(.market,.orders,#sheet) :is(.mkKinds,.segments) button:is([aria-pressed=true],.on){
+  font-weight:680;color:#000000;background:none;box-shadow:none}
+#shell .mkForm .segments button:last-child{flex-grow:1}
+#shell .mkForm .segments button:nth-child(4){flex-grow:1.48}
+#shell .folioTabs button:before,#sheet .folioTabs button:before{content:none!important}
+#shell .folioTabs [data-glass-highlight],#sheet .folioTabs [data-glass-highlight]{
+  position:absolute;inset:0;border-radius:inherit;z-index:-1;background:#fff;box-shadow:var(--glaze)}
+.folioTabs button{position:relative;isolation:isolate}
+#shell .folioTabs [data-glass-moving] [data-glass-highlight],#shell .folioTabs[data-glass-moving] [data-glass-highlight]{opacity:0}
+#shell .folioTabs canvas,#sheet .folioTabs canvas{max-width:none}
+/* A single refracting tray. Pointer light is attached to the glass, not to
+   the screen content. The official motion module owns the travelling lens. */
+#nav{--shine:22%;--tray:inset 0 1.4px 1px #fff,inset 1px 0 1px #ffffffde,
+  inset -1px -1px 2px #fff9,inset 0 -1.5px 3px #00000011,
+  0 0 0 .65px #0002,0 2px 5px -2px #0002,0 12px 36px -10px #0003}
+#nav:not(.optical),#nav.optical .appTabBar [role=tablist]{
+  border:0;background:radial-gradient(ellipse 42% 65% at var(--shine) -12%,#fff,#fff0),
+    linear-gradient(138deg,#ffffffdc,#ffffff86 43%,#ffffffaa 82%,#ffffffe0);
+  box-shadow:var(--tray);
+  -webkit-backdrop-filter:blur(14px) saturate(116%) brightness(1.05);
+  backdrop-filter:blur(14px) saturate(116%) brightness(1.05)}
+#nav.optical .appTabBar [role=tablist][data-glass-ready]{
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#nav .navBtn{color:#000;font-size:.755rem;letter-spacing:.01em;font-weight:560;gap:2px;
+  transition:none}
+#nav .navBtn.on{color:#fff;font-weight:720}
+#nav .navBtn svg.ico{width:22px;height:22px;stroke-width:1.85}
+#nav .navBtn.on svg.ico{stroke-width:2.2}
+#nav .glassLens,#nav.optical .glassLens{
+  border-radius:999px;background-color:#000;
+  background-image:radial-gradient(ellipse 82% 46% at 39% -18%,#ffffff54,#fff0),
+    linear-gradient(125deg,#fff0 43%,#ffffff08 52%,#fff0 66%);
+  box-shadow:inset .7px 1.3px 1.4px #ffffff78,inset 0 -1.3px 1.8px #ffffff32,
+    0 0 0 .5px #000a,0 2px 3px #0002,0 4px 11px -5px #0004}
+#nav.pressed:not(.optical) .glassLens{
+  filter:none;background:radial-gradient(ellipse 80% 34% at 25% 0,#ffffff55,#fff0),#000e;
+  box-shadow:inset .9px 1px 1px #ffffffba,inset 1px -2px 2px #ffffff40,
+    0 0 0 .7px #0006,0 4px 14px -2px #0003}
+#nav.optical [data-glass-moving] .navBtn{color:#000}
+/* When blending isn't available, the nearest label follows the dark lens. */
+#nav.gliding:not(.optical) .navBtn{color:#000}
+#nav.gliding:not(.optical) .navBtn.overInk{color:#fff}
+@supports(mix-blend-mode:difference){
+  #nav.gliding:not(.optical) .navBtn{mix-blend-mode:difference;color:#fff}
+}
+#nav:not(.optical)::after,#nav.optical .appTabBar [role=tablist]::after{
+  content:"";inset:0;position:absolute;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(ellipse 25% 5px at var(--shine) 0,#fff,#fff0),
+    radial-gradient(ellipse 24% 4px at var(--shine) 100%,#ffffffe3,#fff0);
+  box-shadow:inset .8px .8px 1px #ffffffbf,inset -.9px -.9px 1.4px #ffffffb0;
+  z-index:3;opacity:.62;transition:opacity 260ms ease-out}
+#nav.pressed:not(.optical)::after,#nav.pressed.optical .appTabBar [role=tablist]::after{opacity:1}
+@supports not (backdrop-filter:blur(1px)){#nav:not(.optical){background-color:#fffffff2}}
+@media(prefers-reduced-motion:reduce){#nav .navBtn,#nav::after{transition:none}}
+:root[data-solid] #nav:not(.optical){background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(prefers-reduced-transparency:reduce){#nav:not(.optical){background:#fff;backdrop-filter:none}}
+
+/* Cover / route shortcuts. The photo is content, not a glass card. */
+.folio .boarding{
+  --curve:36px;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
+  width:100%;border-radius:28px;corner-shape:var(--corners);background:#ffffff;
+  min-height:clamp(194px,52vw,255px);margin:4px 0 0}
+.boarding .exposure{position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(105deg,#ffffff91 0,#ffffff5f 36%,#fff0 76%),url(beacon.png) 79% 56%/cover no-repeat}
+.hasTrips .boarding .exposure{background:linear-gradient(109deg,#ffffffee 0,#ffffffb5 47%,#fff0 95%),url(coast.png) 65% center/cover no-repeat}
+.boarding .headlines{width:100%;min-width:0;padding:22px clamp(18px,5.2vw,28px);
+  display:flex;flex-direction:column;align-items:flex-start;gap:12px;color:#000000}
+.boarding .boardingDate{display:flex;align-items:center;flex-wrap:wrap;column-gap:7px;row-gap:4px;
+  font-size:.814rem;line-height:1.42;font-weight:580;color:#000000;letter-spacing:.012em}
+.boardingDate>span:last-child{max-width:210px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.boarding h1{margin:0 0 12px;font-family:var(--book);font-weight:var(--book-w,650);font-size:clamp(1.6rem,6.88vw,2.28rem);line-height:1.37;
+  letter-spacing:.01em;text-shadow:0 1px 4px #ffffff5e}
+.hasTrips .boarding h1{margin:0;max-width:86%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.boarding .tripStamp{font-weight:550;margin:-6px 0 5px;font-size:.844rem;color:#000000}
+.folio .boarding .heroButton{font-weight:620;font-size:.9375rem;gap:7px;padding:0 20px;min-height:48px;
+  background:var(--inkCap);color:#fff;box-shadow:var(--inkShadow)}
+.folio .boarding .heroButton .ico{width:19px;height:19px}
+.folio .boarding .heroButton[data-a=switch] .ico{order:3}
+.folio .todayBar{gap:10px;margin:12px 0 0;min-height:40px;border-radius:20px;background:#fff;font-size:.86rem}
+.folio .spread,.folio .sectHead{margin:20px 0 12px;gap:8px;min-height:40px}
+.folio .spread h2,.folio .sectHead h2,.orders .between h3,.profile h3{
+  font-family:var(--book);font-weight:var(--book-w,650);font-size:1.25rem;margin:0;letter-spacing:.01em}
+.folio .spread .tint{background:#fff;box-shadow:var(--glaze)}
+.folio .spread .tint .ico{width:17px;height:17px}
+.modeRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--m);margin:0}
+.modeRow .modeOption{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+ gap:8px;text-align:center;font-size:.895rem;color:var(--ink);line-height:1.38;min-width:0;margin:0;font-weight:550}
+.modeRow .modeOption span:last-child{overflow-wrap:anywhere}
+#main .modeOption button.modeButton{
+  width:56px;min-width:0;min-height:48px;height:48px;padding:0;flex-shrink:0;display:flex;align-items:center;
+  box-shadow:var(--glaze);border-radius:20px;corner-shape:var(--corners);background:var(--coolGlass);color:#000000}
+#main .modeOption button.modeButton svg.ico{width:24px;height:24px;stroke-width:1.8}
+.folio .departure .modeRow{padding-top:4px}
+.folio .wkBanner{padding:18px var(--in);gap:12px;width:100%;min-height:99px;margin:24px 0 0;
+  border-radius:23px;corner-shape:var(--corners);box-shadow:var(--edge);
+  background:linear-gradient(97deg,#ffffffed 0%,#ffffffb0 38%,#fff0 80%),url(camp.png) 66% 56%/cover no-repeat}
+.folio .wkBanner .expand{padding-right:0}
+.folio .wkBanner b{display:block;font-family:var(--book);font-weight:var(--book-w,640);font-size:1.16rem;letter-spacing:.01em}
+.folio .wkBanner small,.wkBanner .wkCounts{font-size:.816rem;font-weight:490;color:#000000}
+.folio .wkBanner>.ico{padding:10px;width:40px;height:40px;background:#ffffffcf;box-shadow:var(--glaze)}
+.folio .flatTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 12px}
+#main .flatTools button.inkPress{
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:0 15px;
+  min-width:0;width:100%;min-height:40px;font-size:.9rem;font-weight:550;border-radius:999px;
+  background:var(--coolGlass);box-shadow:var(--glaze);color:#000000}
+.flatTools .ico{width:18px;height:18px}
+.folio .sectHead h2 span{font-family:var(--sans);font-weight:500;font-size:.89rem;color:#000000}
+.folio .tripList .dateStamp{background:#ffffff;color:#000000}
+#main .folio .tripList em{background:#ffffff;color:#000000}
+.folio .startNote .tileIcon{background:#ffffff;color:#000000}
+/* A personal card, not a repetition of the trip cover. */
+.profile .membership{margin:6px 0 12px;position:relative;isolation:isolate;
+  background:#fff;border-radius:29px;corner-shape:var(--corners);box-shadow:var(--edge);overflow:hidden}
+.profile .membership .account{position:relative;display:flex;align-items:center;justify-content:flex-start;
+  width:100%;min-height:119px;background:none;border:0;box-shadow:none;margin:0;gap:14px;padding:20px 18px;text-align:left;border-radius:0}
+.profile .membership .profileSun,#currentFace{height:72px;width:72px;border-radius:50%;corner-shape:round;background:#ffffff;padding:0;flex:none;
+  border:3px solid #fff;box-shadow:0 1px 6px #0001,0 0 0 1px #00000009}
+.profile .account .expand{flex:1;min-width:0}
+.profile .account b{color:#000000;display:block;font-size:1.3rem;font-weight:670;line-height:1.36;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile .account small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:.835rem;margin-top:5px;line-height:1.42}
+.profile .account .profileSun svg{color:#000000;stroke-width:1.5}
+.profile .account>.ico:last-child{background:#fff;box-shadow:var(--glaze);width:40px;height:40px;flex:none;padding:11px;color:#000000;border-radius:50%}
+.profile .membership .myStats{width:calc(100% - 32px);margin:0 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  border-top:1px solid #ededed;padding:17px 0;background:none;box-shadow:none;border-radius:0;color:#696969}
+.myStats span{display:grid;gap:4px;font-size:.81rem}
+.myStats span+span{border-left:1px solid #eee}
+.myStats b{line-height:1.2;color:#000000;font-size:1.38rem;letter-spacing:-.02em;font-weight:640}
+.profile .vaultTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 25px}
+.profile .vaultTools .row{display:grid;grid-template-columns:1fr auto;gap:10px;
+  background:#fff;box-shadow:var(--edge);padding:16px;border-radius:22px;corner-shape:var(--corners)}
+.vaultTools .row .expand{grid-row:2;grid-column:1/-1}
+.vaultTools .row .ico:first-child{width:23px;height:23px;color:#000000}
+.vaultTools .row .ico:last-child{color:#888}
+.profile h3{margin:24px 2px 12px;font-size:1.13rem}
+.profileSun .defaultFace,#currentFace .defaultFace{color:#000000;background:#ffffff}
+.vaultTools .row small{line-height:1.2}
+.settingsPage .about{font-weight:560;color:#000000}
+#shell .settingsPage p{line-height:1.74}
+.settingsPage .about .face{width:28px;height:28px}
+/* Form rhythm: two columns for shared quantities, actions live below the form. */
+#main .market{padding-top:3px;gap:12px}
+#main .market .marketIntro{height:auto;display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:6px 0 2px}
+.marketIntro h1{display:flex;align-items:center;gap:8px;margin:0;font-size:1.245rem;font-weight:var(--book-w,650)}
+.marketIntro h1 svg{width:21px;height:21px}
+.market .mkForm,.market .mkAi{display:flex;flex-direction:column;gap:14px;padding:16px}
+.mkForm .pair,.market .mkAi .pair,.market .journeyCities{column-gap:12px;row-gap:12px}
+.mkForm label,.market .mkAi label{display:block;color:#000000;font-size:.869rem;font-weight:535}
+#shell .mkForm label.check,#shell .mkAi label.check{display:flex;align-items:center;gap:9px}
+.market .mkForm .mkSwitches{justify-content:flex-start;gap:16px;flex-wrap:wrap}
+#shell .mkForm label input,#shell .mkAi input,#shell .mkAi select,#shell .mkForm select,
+#sheet :is(input,select,textarea),#areaPicker input{
+  font-size:.955rem;color:#000000}
+#shell .market :is(input,select):not([type=checkbox]):not([type=radio]),
+#sheet :is(input,select):not([type=checkbox]):not([type=radio]),#sheet textarea,#areaPicker input{
+  border-radius:17px;background:#ffffff;box-shadow:inset 0 0 0 .7px #0000000b,inset 0 1px 2px #00000006;
+  min-height:48px;padding-block:10px}
+#shell .market :is(input,select):focus:not([type=checkbox]),#sheet :is(input,select,textarea):focus:not([type=checkbox]),#areaPicker input:focus{
+  background:#fff;box-shadow:inset 0 0 0 1.5px #292929,0 0 0 3px #00000009;outline:none}
+#main :is(.market,.column) button.sq{height:48px;min-height:48px;width:48px;min-width:48px}
+.mkForm .hint,.market .mkAi small,.marketSubmit small,.market .sources p{color:#000000;font-size:.8125rem;line-height:1.6}
+.mkForm .mkTuning{padding-top:11px}
+#shell .mkForm .mkTuning summary,.sources summary{font-size:.864rem;line-height:1.5;cursor:pointer;font-weight:560}
+.market .mkAi .row{padding-block:12px 0}
+.market .marketSubmit{display:grid;gap:14px;padding:0}
+.directQuote,.otherChannels{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.directQuote{padding:4px 0}
+.market :is(.directQuote,.otherChannels) small{display:block;margin:0;max-width:100%;text-align:left}
+.market .directQuote small{padding-inline:7px;text-align:center}
+.market .otherChannels{padding:16px;gap:12px}
+.market .otherChannels h3{font-size:1.025rem;margin:0}
+.market .channelGrid,.market .rateGates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.market .rateGates{margin-block:3px}
+.market .rateGates button:only-child{grid-column:1/-1}
+#main .market .channelGrid button{min-width:0;gap:7px;padding:8px 9px;font-size:.882rem;white-space:normal;overflow-wrap:anywhere}
+.market .channelGrid button[data-a=mkJoint],.market .channelGrid button.primary{grid-column:1/-1}
+.market .sources{padding-inline:6px}
+.market .sources summary{text-align:center;color:#000000}
+.market .sources p{margin-top:10px}
+.market .mkWait{padding:28px 16px 24px;margin-top:8px;display:flex;gap:14px;align-items:center;text-align:center}
+.market .busySignal{display:flex;height:40px;width:40px;justify-content:center;align-items:center;border-radius:50%;background:#ffffff}
+.market .mkWait .print{width:95px;border-radius:24px;box-shadow:none;aspect-ratio:1}
+.market .mkWait h2{font-size:1.13rem}
+#mkIssue{display:flex;align-items:center;gap:10px;color:#000000;font-weight:590;border-radius:18px;background:#ffffff;border:1px solid #ddd}
+.market .mkList{display:flex;flex-direction:column;gap:12px}
+.market .mkList>.mkRec{margin:0;overflow:hidden}
+#shell .mkRec .mkCost strong{font-variant-numeric:tabular-nums;letter-spacing:-.017em;font-size:1.25rem;font-weight:650}
+.market .mkCost .over,.wkTag.over{font-weight:660;border:1px solid #444;border-radius:7px;padding:1px 6px}
+#sheet .mkActions .folioMerge{position:relative;display:inline-flex;justify-content:start;gap:0;padding:0 0 0 16px;min-height:40px;height:40px}
+.folioMerge [data-glass-drop]{box-sizing:border-box}
+#shell .mkRec.panel .mkActions{gap:8px}
+
+
+/* Tinted Liquid Glass reads a solid CSS fill before its first paint. The
+   CSS-only gradient remains available when no GPU surface is installed. */
+:root[data-glass=kit] button:is([data-material=ink],[data-material=mist],[data-material=fog]){
+  background-image:none!important}
+#shell .folioInput{position:relative;isolation:isolate;display:inline-flex;align-items:center;width:100%;
+  min-width:0;margin-top:6px;box-shadow:inset 0 1px 2px #00000009;background:#ffffff;
+  color:#000000;border-radius:17px;corner-shape:round;gap:8px;overflow:clip;overflow-clip-margin:0}
+#shell .folioInput canvas{pointer-events:none}
+#shell .market .folioInput input.folioNative{
+  display:block;box-sizing:border-box;height:100%;font-size:16px;min-height:0;flex:1 1 0%;
+  width:auto;min-width:0;padding:0;box-shadow:none;border:none;border-radius:0;background:transparent;
+  margin:0;outline:none;appearance:none}
+#shell .folioInput:focus-within{outline:1.5px solid #373737;outline-offset:1px}
+#shell .folioInput button[data-glass-drop]{
+  display:grid;position:absolute;top:50%;right:0;translate:0 -50%;align-items:center;justify-content:center;
+  background:none;padding:0;min-height:0;color:#000000;box-shadow:none;border-radius:50%}
+#shell .folioInput button[data-glass-drop][aria-hidden=true]{pointer-events:none;opacity:0}
+#shell .folioInput button[data-glass-drop] svg{width:18px;height:18px}
+.profile .membership .myStats{border:0;border-top:1px solid var(--line)}
+.folio:not(.hasTrips) .headlines h1{font-family:var(--hello);font-weight:var(--hello-w)}
+body .folio .wkBanner{corner-shape:var(--corners)}
+#shell .mkRec.panel{background:#fff}
+@media(max-width:365px){
+  :root{--gutter:14px;--in:14px}
+  #shell .market .mkForm,#shell .market .mkAi{padding:14px}
+  #shell .mkForm .segments button{font-size:.772rem;padding-inline:0}
+  #shell .mkForm .segments button:nth-child(4){flex-grow:1.72}
+  .market .channelGrid,.market .rateGates{gap:8px}
+  .market .channelGrid button{font-size:.807rem}
+  #shell .mkForm .pair,#shell .market .mkAi .pair,.market .journeyCities{column-gap:8px}
+  #shell .mkForm .journeyCities button.sq{min-width:42px;width:42px}
+  #main .flatTools button.inkPress{padding:0 13px;gap:9px}
+  .folio .spread,.folio .sectHead{margin:16px 0 10px}
+  .folio .boarding .headlines{padding:20px 16px}
+  .folio .modeRow .modeOption{font-size:.84rem}
+  .folio .wkBanner{margin:18px 0 0}
+  .market .marketIntro h1{font-size:1.125rem}
+  #shell .orderBtns button{padding-inline:9px}
+  #top .brand strong{font-size:1.4rem}
+  #shell .membership .account{padding:16px}
+  #shell .membership .account .profileSun{width:62px;height:62px}
+  #shell .profile>.vaultTools .row{padding:14px}
+}
+@media(max-height:670px){
+  #top,body:is([data-page=plan],[data-page=mine],[data-page=orders]) #top{min-height:58px;padding-block:9px}
+  .folio .boarding{min-height:166px}
+  .folio .boarding .headlines{padding-block:17px;gap:8px}
+  .folio .boarding .headlines h1{margin-bottom:6px}
+  .folio .wkBanner{min-height:86px;margin-top:18px}
+  .folio .spread{margin:14px 0 8px}
+}
+body[data-big] #main .modeRow,body[data-big] #main .flatTools,body[data-big] #main .vaultTools,
+body[data-big] #main .market :is(.channelGrid,.rateGates){grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-big] #main .market :is(.channelGrid,.rateGates),body[data-big] #main .flatTools{grid-template-columns:minmax(0,1fr)}
+body[data-big] #main .market :is(.mkKinds,.segments),body[data-big] .orders .segments,body[data-big] #sheet .segments{
+  flex-wrap:wrap;border-radius:22px;gap:8px}
+body[data-big] #main .market :is(.mkKinds,.segments) button,body[data-big] .orders .segments button,
+body[data-big] #sheet .segments button{flex:1 1 auto;white-space:normal;min-height:48px;height:auto;padding-inline:8px}
+body[data-big] #shell button.folioPress{white-space:normal;height:auto}
+body[data-big] #main .modeOption button.modeButton{width:56px;height:48px;min-height:48px}
+body[data-big] #shell .profile .vaultTools{grid-template-columns:minmax(0,1fr)}
+body[data-big] #shell .profile .membership .myStats{grid-template-columns:1fr}
+body[data-big] .profile .myStats span{grid-template-columns:7ch 1fr;border:0;text-align:left;padding:8px}
+body[data-big] #shell .membership .account{flex-wrap:wrap}
+body[data-big] .profile .account .expand{min-width:110px}
+body[data-big] #shell .boarding h1{max-width:100%}
+body[data-big] .spread,.marketIntro{flex-wrap:wrap}
+
+
+/* Ink on uncoated white. Tones below 100% are reserved for optical depth,
+   disabled text and separators, not for broad painted panels. */
+html,body,.shell,#sheet,.sheetEcho>div,#areaPicker,body[data-page] #sheet .sheetHead{background:#fff}
+body[data-page] .primary:not(.navBtn):not([data-glass-ready]),#sheet .foot .primary:not([data-glass-ready]){
+  --glass-tint:#000;color:#fff;background:#000;box-shadow:var(--inkShadow)}
+#main :is(.segments,.mkKinds,.chipBar),#sheet :is(.segments,.mkKinds,.chipBar){
+  background:#fff;box-shadow:0 0 0 1px #0003}
+#main :is(.segments,.mkKinds,.chipBar) button,#sheet :is(.segments,.mkKinds,.chipBar) button{
+  color:#000;background:none;transition:color 150ms var(--ui)}
+#main :is(.segments,.mkKinds,.chipBar) button:is(.on,[aria-pressed=true],[aria-selected=true]),
+#sheet :is(.segments,.mkKinds,.chipBar) button:is(.on,[aria-pressed=true],[aria-selected=true]){color:#fff}
+#main :is(.segments,.mkKinds,.chipBar) button:is(.on,[aria-pressed=true])::before,
+#sheet :is(.segments,.mkKinds,.chipBar) button:is(.on,[aria-pressed=true])::before,
+#main .folioTabs [data-glass-highlight],#sheet .folioTabs [data-glass-highlight]{
+  background:#000;box-shadow:var(--inkShadow)}
+#main .folioTabs button[aria-pressed],#sheet .folioTabs button[aria-pressed]{transition-property:none}
+#main .folioTabs[data-glass-moving] button[aria-pressed],#sheet .folioTabs[data-glass-moving] button[aria-pressed]{color:#000}
+#main label input:not([type=checkbox],[type=radio],[type=range]),#main label textarea,#main label select,
+#sheet label input:not([type=checkbox],[type=radio],[type=range]),#sheet label textarea,#sheet label select,
+#areaPicker label input{color:#000;background-color:#fff;box-shadow:inset 0 0 0 1px #0003}
+#main label :is(input,textarea,select):focus,#sheet label :is(input,textarea,select):focus,
+#areaPicker label input:focus{outline:1.5px solid #000;outline-offset:0}
+::placeholder{color:#0009}
+#shell :is(button,.row):focus-visible,#sheet button:focus-visible{outline-color:#000}
+#shell .mkAi{padding:0 14px;margin-top:10px;margin-bottom:14px;overflow:visible}
+#shell .mkAi summary{display:flex;align-items:center;gap:10px;min-height:48px;list-style:none;
+  font-size:.91rem;font-weight:600;cursor:pointer}
+#shell .mkAi summary span{flex:1}
+#shell .mkAi[open]{padding-bottom:14px}
+#shell .mkAi>summary::-webkit-details-marker{display:none}
+:is(.mkAi,.cbDetails) summary>.ico:last-child{transition:transform 275ms var(--ui)}
+:is(.mkAi,.cbDetails)[open]>summary>.ico:last-child{transform:rotate(.5turn)}
+@media(prefers-reduced-motion:reduce){:is(.mkAi,.cbDetails) summary>.ico:last-child{transition:none}}
+:root[data-glass=kit] #main button:is([data-material=mist],[data-material=fog]):not([data-glass-ready]){
+  background-color:#fff;color:#000}
+:root[data-glass=kit] #main button[data-material=ink]:not([data-glass-ready]){background-color:#000;color:#fff}
+#main .folioInput{background-color:white;box-shadow:inset 0 0 0 1px #0003}
+#main .folioInput input.folioNative{outline:none;box-shadow:none;background:none}
+#main .folioInput:focus-within{outline:1.5px solid #000}
+#main .folioInput[data-glass-ready]{background-color:#fff!important;box-shadow:inset 0 0 0 1px #0003!important}
+#main .folioInput>canvas{opacity:.17}
+/* The coloured photograph may shine through the tray but must not tint other controls. */
+:root[data-glass=kit] button:is([data-material=mist],[data-material=fog])[data-glass-ready]{
+  background-color:#fff!important;box-shadow:0 .5px .5px #0002,0 0 0 .6px #0001!important}
+:root[data-glass=kit] button:is([data-material=mist],[data-material=fog])>canvas{opacity:.45;}
+:root[data-glass=kit] button:is([data-material=mist],[data-material=fog]):active>canvas{opacity:.75}
+:root[data-glass=kit] :is(button,.folioInput)[data-glass-host]:focus-visible{outline-color:#000}
+#shell .mkAi.panel,#shell .toolsPanel,#shell .market .mkForm>.panel{background-color:#fff}
+#main .mkCost,#main .mkCost strong,#main .mkCost .over{color:#000}
+#main .mint,#main .link,#main .tint,#main p.hint{color:#000}
+#main .planTitle .light,#main .heroSky .light{color:#000}
+#shell #main .ldHeading{background-color:transparent}
+
+
+/* Prices in a single block refer to one exact room and one stay. */
+.market .mkBands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0 10px;border-block:1px solid rgb(0 0 0/.13);padding:12px 0}
+.mkBands>div+div{border-left:1px solid rgb(0 0 0/.15);padding-left:14px}
+.market .mkBands dt{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:.8rem;color:#000;line-height:1.5}
+.mkBands dt span{font-size:.65rem;font-weight:550;color:#fff;background:#000;padding:1px 6px;border-radius:99px}
+.market .mkBands dd{margin:4px 0 0;letter-spacing:-.025em;font:650 1.15rem/1.25 var(--sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.market .mkBandNote{font-size:.84rem;line-height:1.55;text-wrap:pretty}
+.market .mkBandNote+small,.market .mkBandNote+small+small{display:block;line-height:1.55;margin:4px 0;font-size:.78rem}
+@media(max-width:365px){.mkBands dt{min-height:37px;align-content:start}.market .mkBands dd{font-size:1.03rem}}
+

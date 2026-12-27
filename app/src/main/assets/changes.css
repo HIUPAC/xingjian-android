@@ -1,0 +1,23 @@
+.chg{padding:2px 0}
+.chg .segments{background:#ffffff;margin:14px 0 19px}
+.chg .segment{padding-inline:4px;font-size:clamp(12px,3.55vw,15px)}
+.chg .segment.on{background:white;color:var(--ink);box-shadow:0 1px 4px #12121212}
+.chg .tint.full{margin:0 0 16px}
+.chg .between small{margin:0}
+.chgAlert,.chgLocal,.chgForecast{border-radius:18px;padding:14px 15px;margin:10px 0}
+.chgAlert{background:#ffffff;color:#000000}
+.chgAlert small{color:#000000;font-size:13px}
+.chgLocal{background:#ffffff}
+.chgForecast{background:linear-gradient(145deg,#f1f1f1,#f8f8f8);color:var(--darkInk)}
+.chgForecast span,.chgForecast small{color:#000000;font-size:13px}
+.chgTemps{display:grid;grid-template-columns:1fr 1fr;margin:14px 0}
+.chgTemps>div+div{border-left:1px solid #e3e3e3;padding-left:18px}
+.chgTemps strong{display:block;font-size:32px;line-height:1.35;letter-spacing:-.02em}
+.chgOption{display:block;text-align:left;padding:15px 16px;width:100%;border:1px solid #f1f1f1;border-radius:18px;margin:12px 0}
+.chgOption p{color:var(--ink);margin:9px 0 0;font-size:14px;font-weight:550}
+.chgOption b{font-size:16px}
+.chgOption em{flex:none;border-radius:20px;padding:4px 10px;font-size:12px}
+.chgGood{background:#ffffff;color:var(--darkInk)}
+.chgMore{display:flex;align-items:center;justify-content:flex-end;font-size:13px;margin:10px 0 0;font-weight:550;gap:3px}
+.chgPoint{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding:9px 0}
+.chgPoint time{font-size:13px;font-variant-numeric:tabular-nums;color:#000000}

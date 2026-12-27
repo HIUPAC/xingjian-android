@@ -1,0 +1,52 @@
+body[data-page=weekend]{background:linear-gradient(white,var(--paper) 275px) no-repeat;min-height:100vh;padding-bottom:108px}
+.wkPass{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;padding:18px 20px 20px;min-height:132px;overflow:hidden;text-align:left;border-radius:22px;color:var(--ink);background:linear-gradient(90deg,#f1f1f1 15%,#f1f1f1eb 46%,transparent 86%),url('camp.png') right bottom /46% auto no-repeat,#f1f1f1}
+.wkPass strong{font-size:clamp(24px,6.8vw,32px);line-height:1.37;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+.wkPass span{font-size:13px;line-height:1.5;color:#000000;max-width:90%;text-shadow:0 1px 4px #fff}
+.wkPass .wkKicker{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.wkHeading{margin:21px 0 10px}
+.wkHeading h2{font-size:19px}
+.wkPage .wkHeading button{background:white;color:var(--darkInk);border:1px solid var(--line);border-radius:24px;padding:7px 12px;font-size:13px;gap:4px}
+.wkPanel{border-radius:21px;border:1px solid var(--line);background:#fff;padding:0 16px;box-shadow:0 4px 14px #19191904}
+.wkPanel .row{padding-block:13px}
+.wkPanel .row>.ico:first-child{color:var(--darkInk)}
+.wkPanel .row small{line-height:1.55}
+.wkRange{border-top:1px solid #f8f8f8;padding-block:11px}
+.wkRange small{margin:0;color:#000000;font-weight:570}
+.wkEmpty{display:flex;flex-direction:column;gap:5px;width:100%;padding-block:20px;border:1px dashed #e3e3e3;color:var(--darkInk);background:#ffffffd0;border-radius:20px}
+.wkEmpty b{font-size:16px}
+.wkEmpty small{font-size:12px;color:#000000}
+.wkSources{display:grid;gap:7px;grid-template-columns:repeat(3,1fr);margin:10px 0}
+.wkSources button{font-size:13px;padding-inline:5px}
+.wkPage .wkIdea{margin:9px 0;padding-bottom:9px}
+.wkAssist{margin-top:12px;flex-wrap:wrap;gap:2px}
+.wkAssist button{color:#000000}
+.wkAssist button:first-child{color:var(--darkInk);font-weight:690}
+.wkBar{background:#fffffff7;position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:580px;display:flex;gap:12px;align-items:center;border-top:1px solid #f5f5f5;box-shadow:0 -4px 22px #22222206;padding:13px var(--gutter) 16px;z-index:3}
+.wkBar .primary{border-radius:32px;min-height:49px;font-size:16px}
+.wkBar .plain{padding:12px}
+.wkProposal{padding:18px;margin:12px 0}
+.wkProposal .duo{margin-top:12px;gap:7px}
+.wkProposal .duo button{padding-inline:9px}
+.wkProposal h3,#sheet .scroll>h3{font-size:20px;font-weight:720}
+.wkProposal p{font-size:13px;line-height:1.55}
+.wkMetrics{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+.wkTag{font-size:12px;padding:5px 9px;color:var(--darkInk);background:#ffffff;border-radius:8px;line-height:1.45}
+.wkTag.over{background:#ffffff;color:#000000}
+.wkTag.ice{background:#ffffff;color:#000000}
+.wkSchedule{padding:2px 0 8px}
+.wkSchedule>div{display:flex;gap:13px;align-items:baseline;padding-bottom:7px;font-size:14px}
+.wkSchedule b{font-size:13px;width:24px;flex-shrink:0;color:var(--darkInk)}
+.wkWarn,.wkRange .wkWarn{color:#000000;margin:3px 0;font-size:13px}
+.wkDayActions{padding:3px 4px;background:#ffffff;display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:4px;border-radius:14px;margin:0 0 12px}
+.wkDayActions button{font-weight:600;color:#000000;padding:7px 0;font-size:13px}
+.wkDayActions button:nth-child(2){background:#fff;box-shadow:0 1px 5px #2929290e}
+#sheet .pair:has(#wkCost0){margin-block:12px}
+@media(max-width:355px){
+  .wkBanner{padding-left:12px}
+  .wkPass{padding:16px}
+  .wkHeading h2{font-size:18px}
+  .wkDayActions button,.wkAssist button{font-size:12px;gap:4px}
+  .wkAssist button{padding-inline:3px}
+  .wkPanel{padding-inline:12px}
+  .wkProposal .duo button{font-size:12px;padding-inline:6px}
+}

@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' }
+
+dependencies {
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    implementation 'androidx.core:core:1.9.0'
+    implementation 'androidx.browser:browser:1.8.0'
+    implementation 'androidx.exifinterface:exifinterface:1.4.2'
+    implementation 'org.jsoup:jsoup:1.21.2'
+    implementation 'com.squareup.okhttp3:okhttp:3.14.9'
+}
+
+android {
+    namespace 'cn.xingjian.local'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'cn.xingjian.local'
+        minSdk 26
+        targetSdk 36
+        versionCode 8
+        versionName '6.0.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes { release { minifyEnabled false } }
+}

@@ -1,0 +1,42 @@
+# 开发与验证
+
+## 项目结构
+
+- `app/src/main/java/cn/xingjian/local/`：Android 生命周期、本机存储、受限的 WebView 接口、地图、查价、端侧识别、通知及平台跳转。
+- `app/src/main/assets/`：行程、比价、账本等界面与业务逻辑。由本机 WebView 加载，不需要 Web 服务器。直接在桌面浏览器打开 HTML 不能代替 Android 原生接口。
+- `tools/glass/`：液态玻璃组件、Lucide 图标和本地构建入口。修改后运行 `npm ci` 和 `npm run build`，同时提交源码和生成的资源。支持 WebGL 以及不依赖 WebGL 的回退路径。
+- `tests/`：前端单元测试、移动视口交互测试、Java 端数据解析和权限边界检查。测试资料仅用于断言，生产 APK 不打包测试目录。
+
+## 编译与测试
+
+Android SDK 36、Build Tools 36.0.0；使用仓库中的 Gradle Wrapper。构建时可使用 Android Studio 自带的 JBR。本次发布环境为 Windows、PowerShell 7、JBR 25、Node.js 26，Java 编译目标为 17。请使用自己的 SDK 安装路径。
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:lintRelease
+```
+
+使用独立目录给测试安装 Playwright，保持仓库根目录整洁。以下命令在仓库根目录执行：
+
+```powershell
+npm install --prefix .work/qa --no-save playwright-core@1.58.1
+node .work/qa/node_modules/playwright-core/cli.js install chromium --only-shell
+$env:PLAYWRIGHT_CORE = (Resolve-Path .work/qa/node_modules/playwright-core).Path
+node --test "tests/*.cjs"
+```
+
+移动视口测试通过本地文件响应 WebView 资源请求，使用隔离存储和测试版设备接口。不要把测试结果当成真机授权、真实交易或在线库存的保证。
+
+Java 断言需先构建应用填充 Gradle 缓存，在 Windows 下指定本机 JDK、Android SDK 和 Android Studio 的路径（含 `plugins\design-tools\lib\layoutlib.jar`）：
+
+```powershell
+.\tests\run-native.ps1 -Jdk $env:JAVA_HOME -Sdk $env:ANDROID_HOME -Studio $env:ANDROID_STUDIO_HOME
+```
+
+默认不执行网络报价测试。查价依赖可用库存和授权范围，MiMo 图片上传、第三方登录和结算均不是普通回归测试的前提。
+
+## 第三方说明
+
+- [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs/layout) 的引入文件见 [vendor/LICENSE](../tools/glass/vendor/LICENSE)。React、UI SDK、图标等许可文本汇总于 [glass-notices.txt](../app/src/main/assets/glass-notices.txt)。
+- [Lucide](https://github.com/lucide-icons/lucide) 的图形由本地构建脚本按名称选取。保留原项目的许可及作者声明。
+- Noto Serif SC、霞鹜文楷和朱雀仿宋使用重命名后的本地 WOFF2 子集，见 [font-notices.txt](../app/src/main/assets/font-notices.txt)。如需重新生成，参照 [build-fonts.py](../tools/build-fonts.py) 的输入说明及原字体许可。构建 APK 无需重新下载字体。
+- AndroidX、ML Kit、Jsoup 和 OkHttp 等依赖及版本见 [app/build.gradle](../app/build.gradle)。外部地图、AI 和出行平台由各服务方独立运营，需遵守各自的服务条件。

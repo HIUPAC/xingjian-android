@@ -1,0 +1,300 @@
+/* 行笺 6 · 纸墨。平面是纸张，控件是玻璃。单位 4 / 8 / 12 / 16。 */
+:root{
+  --paper:#ffffff;--ink:#000000;--key:#000000;--darkInk:#000000;
+  --line:#00000026;--haze:#ffffff;--muted:#000000;--wash:#ffffff;
+  --graphite:#000000;--accent:#000000;--soft:#ffffff;
+  --edge:0 0 0 .65px #36363611,0 2px 4px #22222203,0 8px 30px -14px #22222215;
+  --glaze:inset 0 1px 1px #fff,inset 1px 0 1px #ffffffb3,inset 0 -2px 4px #1919191c,
+    inset 0 0 0 .65px #ffffffbb,0 .4px .8px #22222238,0 5px 16px -5px #22222224;
+  --coolGlass:linear-gradient(148deg,#fff,#ffffffb8 54%,#f5f5f5d9);
+  --inkCap:linear-gradient(157deg,#303030 -12%,#191919 48%,#191919 100%);
+  --inkShadow:inset 0 1px 1.5px #ffffff9e,inset 1px -2px 3px #19191938,inset -1px 0 1px #d9d9d966,
+    0 1px 1px #19191949,0 6px 14px -4px #1919194d;
+  --ui:cubic-bezier(.23,1,.32,1);--tab-bar-accent:#000000;
+  --glass-tint:#fff;
+}
+:where([data-glass-host]){isolation:isolate;position:relative}
+#shell [data-material=ink],#sheet [data-material=ink],#areaPicker [data-material=ink]{--glass-tint:#000000;background-color:#000000;color:white}
+[data-material=fog]{--glass-tint:#ffffff;background-color:#ffffff;color:#000000}
+button[data-glass-ready]:active{transform:none!important;opacity:1}
+button[data-glass-host]>canvas,.appTabBar canvas{pointer-events:none;max-width:none}
+#nav{width:min(calc(100% - 32px),544px);padding:4px 8px;border:0;min-height:62px;
+  border-radius:999px;corner-shape:round;bottom:calc(14px + env(safe-area-inset-bottom))}
+#nav:not(.optical),.appTabBar [role=tablist]{
+  box-shadow:var(--glaze),0 14px 36px -13px #22222235;
+  background:linear-gradient(155deg,#ffffffea,#fafafacd 61%,#f1f1f1d9);
+  backdrop-filter:blur(21px) saturate(150%);-webkit-backdrop-filter:blur(21px) saturate(150%)}
+#nav.optical{display:block;padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#nav[hidden]{display:none!important}
+/* Keep the bottom edge quiet without painting over a map or intercepting a scroll. */
+body:is([data-page=plan],[data-page=mine],[data-page=orders]) #shell::after{
+  content:"";position:fixed;z-index:7;inset:auto 0 0;height:calc(102px + env(safe-area-inset-bottom));
+  background:linear-gradient(to bottom,#f5f5f500,#f5f5f58c 34%,#f5f5f5cf 69%,var(--paper) 94%);
+  pointer-events:none
+}
+@media(max-height:565px){
+  body:is([data-page=plan],[data-page=mine],[data-page=orders]) #shell::after{height:70px}
+}
+#nav.optical>.contents{display:contents}
+#nav .appTabBar{max-width:100%;width:100%;position:relative}
+#nav .appTabBar [role=tablist]{position:relative;display:flex;align-items:stretch;width:100%;gap:0;min-height:62px;
+  border-radius:999px;isolation:isolate;touch-action:pan-y;user-select:none;color:#000000}
+#nav .navBtn{display:flex;position:relative;align-items:center;justify-content:center;flex:1 1 0;gap:2px;
+  background:none;flex-direction:column;min-width:0;min-height:54px;border-radius:44px;corner-shape:round;
+  font-size:.75rem;font-weight:560;color:#000000;padding:3px 2px;line-height:1.18;transition:color .18s var(--ui)}
+#nav .navBtn:active{transform:none}
+#nav .navBtn.on{color:#000000;font-weight:700}
+#nav [data-glass-moving] .navBtn.on{color:inherit}
+#nav .navBtn .ico{width:23px;height:23px}
+#nav .navBtn.on .ico{stroke-width:2.1}
+#nav .appTabBar .navBtn span[aria-hidden]{display:grid;place-items:center;flex:none;width:27px;height:26px}
+#nav .navAI .face{margin:0;width:30px;height:30px}
+#nav .navBtn>span:last-child{line-height:1.25;white-space:nowrap}
+#nav .glassLens{inset:4px auto 4px 0;position:absolute;border:0;pointer-events:none;
+  background:linear-gradient(133deg,#e3e3e3eb,#f1f1f1eb 55%,#d9d9d9fa);
+  border-radius:999px;corner-shape:round;z-index:0;color:#000000;
+  box-shadow:inset 0 1px 1px #ffffffd4,inset 0 -1px 2px #30303022,0 1px 1px #36363617}
+#nav.optical .glassLens{width:var(--tab-bar-pill);background-color:#e3e3e3}
+#nav .glassLens:before,#nav .glassLens:after{content:none}
+#nav.pressed:not(.optical) .glassLens{background:linear-gradient(145deg,#fafafaad,#c8c8c896);
+  box-shadow:var(--glaze),0 9px 28px #22222230;backdrop-filter:blur(3px)}
+html[data-solid] #nav:not(.optical){background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(prefers-reduced-transparency:reduce){#nav:not(.optical){background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(max-height:565px){#nav,#nav .appTabBar [role=tablist]{min-height:54px}#nav{bottom:4px}#nav .navBtn{min-height:46px;padding-block:0}}
+
+/* Control hierarchy. Matte paper panels are never themselves a row of lenses. */
+body,body:is([data-page=mine],[data-page=plan],[data-page=orders],[data-page=market]){
+  background:radial-gradient(ellipse 130% 320px at 16% 0,#fdfdfd 0,#f1f1f17a 64%,transparent 100%),
+    linear-gradient(#f5f5f5,#f8f8f8 72vh,#f5f5f5);
+  background-repeat:no-repeat;background-color:#ffffff}
+#top{padding-block:12px;min-height:68px}
+#top .actions{gap:10px}
+#top>b,#top strong{letter-spacing:.01em}
+button,summary,.typeExample,label.check{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:where(button,summary,.typeExample,label.check){position:relative}
+button,button.mini{transition:box-shadow .22s var(--ui),color .2s var(--ui),background-color .2s var(--ui)}
+button[data-press]:active,#shell button[data-press]:active,#overlay button[data-press]:active{transform:none;opacity:1}
+[data-press]{will-change:scale,translate}
+[data-press]::after{content:"";position:absolute;pointer-events:none;inset:0;display:block;border-radius:inherit;
+  background:radial-gradient(ellipse 78% 139% at var(--press-x,50%) var(--press-y,50%),#ffffffeb 0,transparent 80%),
+    linear-gradient(#30303026,#30303028);opacity:var(--spot,0);z-index:3;
+  box-shadow:inset 0 0 0 1.5px #fafafa,0 6px 15px #1919192a}
+#shell button:focus-visible,#sheet button:focus-visible,#areaPicker button:focus-visible,summary:focus-visible{outline:2px solid #303030;outline-offset:2px}
+#shell button.primary:focus-visible,#sheet button.primary:focus-visible{outline-offset:2px}
+#shell button:disabled,#sheet button:disabled,#areaPicker button:disabled{box-shadow:none;opacity:.52}
+button:is(.light,.tint,.primary,.danger,.sq,.mini,.heroButton,.linkState,.topCreate,.pill,.prompt),
+#chatGo button,.talk .stopAI,#top .sq,#top .topCreate,.chatHead button.sq,.zoom button.sq,.sheetHead button.sq,.market .linkState,
+#sheet .foot button,#areaPicker .foot button,.mkActions button,.mapActions button,.wkAssist button,.wkDayActions button{
+  border:0;border-radius:999px;corner-shape:round;gap:8px;letter-spacing:0;font-weight:600;
+  transition:color .25s var(--ui),background-color .25s var(--ui),box-shadow .25s var(--ui)}
+button:is(.light,.tint,.primary,.danger,.heroButton,.linkState),.marketSubmit button.primary,#sheet .foot button,#areaPicker .foot button{
+  min-height:48px;line-height:1.36;padding:10px 18px;font-size:.9475rem}
+button:is(.light,.sq,.prompt,.pill),#top .sq,#top .topCreate,.sheetHead button.sq,.chatHead button.sq,.zoom button.sq,
+.mkActions .light,.market .linkState,.marketSubmit .light,.chat .pill,.chat .prompt{
+  background:var(--coolGlass);box-shadow:var(--glaze);color:var(--ink);border-color:transparent}
+#top .sq,.sq,button.sq,.chatHead .sq,.zoom button.sq,.sheetHead .sq,.talk button.sq{
+  min-width:44px;width:44px;min-height:44px;height:44px;flex:none;padding:0}
+#top .topCreate{height:44px;font-size:.93rem;min-height:44px;color:var(--key);padding:8px 15px}
+button:is(.primary,.heroButton),#sheet .foot button.primary,.heroCopy>b,.hasTrips .heroCopy>b,#chatGo button[data-a=ask],.marketSubmit button.primary{
+  background:var(--inkCap);color:white;box-shadow:var(--inkShadow);font-weight:650}
+button:is(.tint,.danger),#sheet .foot button.danger,.market .tint,.priceTitle button.tint{
+  background:linear-gradient(158deg,#f8f8f8,#ebebeb);color:#000000;
+  box-shadow:inset 0 1px 1px #fff,inset 0 -1px 2px #1919191c,0 1px 1px #1919191c,0 4px 16px -7px #3030303d}
+button.mini,.mkActions button.mini,.market .linkState,.priceTitle .tint,.weekend .wkAssist button,.wkDayActions button,#sheet .scroll .mini{
+  padding:8px 14px;min-height:40px;font-size:.84375rem;gap:6px}
+button.mini.plain{box-shadow:none;background:transparent}
+button.plain.mini{padding-inline:6px}
+button.mini .ico{height:17px;width:17px}
+button.primary.full,.foot button.primary{font-size:1rem}
+button[data-glass-host]{position:relative;isolation:isolate}
+/* A refracting button paints its lens past its bounds. Without a paint
+   limit WebView expands the layout viewport (a 400 dp screen became 409),
+   which in turn pushes the fixed tab bar under Android's system buttons.
+   Keep the lens halo while bounding its canvas, not the scroll containers. */
+button[data-glass-host],button[data-glass-host][data-glass-ready]{
+  overflow:hidden;overflow:clip;overflow-clip-margin:12px
+}
+.actions,.foot,.mkActions,.wayButtons,.rateGates,.webMethods,.wkDayActions,.chatHead,.aiActions,.mapActions,.orderBtns,.inlineButtons,.formActions{
+  gap:8px;row-gap:10px}
+.panel,.card,.wkPage .wkIdea,.wkPanel,.dayPanel,.startNote,.summary,.ld details,.chgOption,.wayAddress{
+  background:#fff;border-radius:25px;border:0;box-shadow:var(--edge)}
+@supports(corner-shape:superellipse(1.6)){
+  .panel,.card,.wkPanel,.dayPanel,.wkPage .wkIdea,.startNote,.summary,.ld details,.chgOption,.wayAddress,
+  .actionGrid,.wkBanner,.account,.myStats,.scanBanner,.wkPass,.planTitle,.print,.dateStamp,.tileIcon,.ntLead,.bookTarget,.grantHero{
+    corner-shape:superellipse(1.6);border-radius:32px}
+}
+#shell .row,#sheet .row,.ticketRow{
+  padding-block:14px;gap:12px;text-align:left;transition:color .2s var(--ui)}
+.row>.ico:first-child,.row+.row>.ico:first-child{stroke-width:1.82;color:var(--key)}
+.row[data-press]>.ico:last-child,.ticketRow[data-press]>.ico:last-child{color:var(--key)}
+.row+.row,.ticketRow+.ticketRow,.summaryDay{border-color:#ebebeb}
+label,.review label{font-size:.89rem;color:#000000;font-weight:590}
+input:not([type=checkbox],[type=radio]),select,textarea{
+  border-radius:21px;color:#000000;min-height:48px;line-height:1.4;
+  background-color:#ffffff;border:1px solid transparent;
+  box-shadow:inset 0 1px 2px #19191912,inset 0 0 0 .6px #4a4a4a20;
+  padding:11px 14px;transition:box-shadow .22s var(--ui),background-color .22s var(--ui),border-color .22s}
+input[type=date],input[type=time]{padding-inline:9px;font-variant-numeric:tabular-nums}
+input:not([type=checkbox],[type=radio]):focus,select:focus,textarea:focus{
+  border-color:#303030;box-shadow:0 0 0 3px #30303022;background-color:#fff;outline:0}
+label.check{gap:10px;cursor:pointer;padding-block:6px}
+label.check input[type=checkbox],input[type=radio]{margin:0;flex:none;appearance:none;-webkit-appearance:none;cursor:pointer;
+  min-width:24px;width:24px;min-height:24px;height:24px;padding:0;border-radius:50%;
+  background-color:#ffffff;box-shadow:inset 0 0 0 1.5px #676767, inset 0 2px 3px #19191919;
+  border:0;position:relative;display:grid;place-items:center;transition:box-shadow .22s var(--ui),background-color .2s}
+label.check input[type=checkbox]{border-radius:9px}
+label.check input:checked,input[type=radio]:checked{background:#000000;box-shadow:var(--inkShadow)}
+label.check input:checked:after{content:'';width:10px;height:6px;border-left:2.5px solid white;border-bottom:2.5px solid white;
+  transform:translateY(-1px) rotate(-45deg);animation:markIn .23s var(--ui)}
+input[type=radio]:checked:after{content:'';width:10px;height:10px;border-radius:100%;background:white}
+@keyframes markIn{from{opacity:0;transform:scale(.4) rotate(-45deg)}}
+label.check input:is(#typeStill,#typeSolid,#mkRt,#mkStay,#mkAi){
+  width:46px;min-width:46px;height:28px;border-radius:28px;display:block;background:#d9d9d9;box-shadow:inset 0 1px 2px #12121220}
+label.check input:is(#typeStill,#typeSolid,#mkRt,#mkStay,#mkAi):checked{background:#000000}
+label.check input:is(#typeStill,#typeSolid,#mkRt,#mkStay,#mkAi):after{
+  content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #19191933,var(--glaze);
+  transition:transform .32s cubic-bezier(.24,1.29,.45,1),scale .17s var(--ui);border:0;animation:none;transform:none}
+label.check input:is(#typeStill,#typeSolid,#mkRt,#mkStay,#mkAi):checked:after{transform:translateX(18px)}
+label.check:active [type=checkbox]:after{scale:1.12}
+:is(.segments,.ld .segments,.chg .segments,.mkKinds,.chipBar){background:#ffffff;padding:4px;border-radius:28px;gap:4px;box-shadow:inset 0 .7px 2px #19191918}
+:is(.segments,.ld .segments,.chg .segments,.mkKinds,.chipBar) button,.days button.day{
+  position:relative;isolation:isolate;corner-shape:round;border-radius:999px;border:0;
+  min-height:40px;background:none;color:#000000;box-shadow:none;overflow:visible}
+:is(.segments,.ld .segments,.chg .segments,.mkKinds,.chipBar) :is(button.on,button[aria-pressed=true],.segment.on){
+  background:none;color:#000000;box-shadow:none;font-weight:670}
+:is(.segments,.ld .segments,.chg .segments,.mkKinds,.chipBar) :is(button.on,button[aria-pressed=true],.segment.on):before,
+.days button.day.on:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+  background:var(--coolGlass);box-shadow:var(--glaze)}
+.days button.day.on{color:white;background:none}.days button.day.on:before{background:var(--inkCap);box-shadow:var(--inkShadow)}
+#overlay{background:#00000057;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#sheet,#areaPicker,.sheetEcho>div{
+  background:linear-gradient(160deg,#fafafafa,#fffffffa 42%);border:0;
+  border-radius:34px 34px 0 0;box-shadow:0 -18px 64px #1919191f,inset 0 1px 1px #fff;
+  corner-shape:superellipse(1.5)}
+#sheet .sheetHead,#areaPicker .sheetHead{min-height:66px;padding:12px var(--gutter);gap:12px}
+#sheet .sheetHead #title,#areaTitle{line-height:1.3;font-size:1.26rem}
+#sheet .scroll{padding-inline:var(--gutter)}
+#sheet .foot,#areaPicker .foot{
+  background:#ffffffc9;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-color:#f1f1f1;padding:12px var(--gutter) max(16px,env(safe-area-inset-bottom));gap:8px}
+#toast{background:linear-gradient(120deg,#191919f3,#222222ed);border:1px solid #ffffffb0;
+  color:#fff;box-shadow:0 7px 25px -8px #19191966,inset 0 1px 1px #fff3;
+  padding:12px 18px;line-height:1.46;font-size:.91rem;border-radius:28px;
+  backdrop-filter:blur(12px);animation:toastIn .24s var(--ui)}
+@keyframes toastIn{from{opacity:.2;translate:0 7px;scale:.96}}
+
+/* 首页是一张可继续写的明信片，订单入口与价格入口分开。 */
+body[data-page=plan] #top,body[data-page=mine] #top{position:relative;z-index:2;min-height:72px;background:transparent}
+#top .brand{display:flex;align-items:center;gap:4px}
+#top .brand .face{width:39px;height:39px}
+#top .brand strong{font-size:1.57rem;letter-spacing:.06em}
+body[data-page=plan] #shell,body[data-page=mine] #shell{position:relative}
+.landing .wkBanner{position:relative;overflow:hidden;padding:17px;min-height:106px;border:0;
+  background:linear-gradient(90deg,#f8f8f8fa 0%,#f5f5f5ce 46%,transparent 80%),url(camp.png) 70% 55%/cover no-repeat #ebebeb;
+  box-shadow:var(--edge);border-radius:30px;corner-shape:superellipse(1.65);gap:10px;filter:url(#tripPalette)}
+.landing .wkBanner .wkBadge{display:none}
+.landing .wkBanner b{color:#000000;font-size:1.16rem}
+.landing .wkBanner small{color:#000000;font-size:.85rem;margin-top:6px}
+.landing .wkBanner>.ico{height:36px;width:36px;box-sizing:border-box;padding:8px;border-radius:100%;color:#000000;background:#ffffffeb;box-shadow:var(--glaze)}
+.profile .account{padding:82px calc(var(--gutter) + 2px) 62px;gap:15px;min-height:238px;
+  align-items:center;text-align:left;border-radius:0 0 40px 40px}
+.profile .account .profileSun,#currentFace{width:76px;height:76px;padding:0;--curve:0;
+  border-radius:50%;corner-shape:round;box-shadow:0 0 0 3px white,0 8px 22px #29292933}
+.profile .profileSun .localFace,.profile .profileSun .defaultFace,#currentFace .localFace,#currentFace .defaultFace{height:100%;width:100%;object-fit:cover}
+.profile .account>.ico:last-child{color:#000000;flex:none;margin-left:auto;height:40px;width:40px;
+  background:#ffffffdb;box-shadow:var(--glaze);padding:11px;border-radius:100%}
+.profile h3{font-size:1.09rem}
+#currentFace{margin:6px}
+.faceEditor{background:linear-gradient(140deg,#f5f5f5,#fff);padding:13px;border-radius:24px;box-shadow:var(--edge)}
+.faceEditor>div button.mini{font-size:.83rem;min-width:94px}
+@media (max-width:360px){
+  .landing .heroCopy h1,.landing:not(.hasTrips) .heroCopy h1{font-size:1.59rem}
+  .landing .heroSky{background-position:81% center}
+  .landing .postcards>button span:last-child,.landing .shortcut{font-size:.81rem}
+  .profile .account .profileSun{width:64px;height:64px}
+}
+@media(min-width:680px){.profile .account,.landing .heroSky{border-radius:0 0 48px 48px}}
+@media(max-height:540px) and (orientation:landscape){
+  .landing .heroSky{min-height:214px}.landing .heroCopy{padding:74px 24px 18px}
+}
+
+/* Controls in compact sheets share the same touch targets as the toolbar. */
+.profile .account .profileSun,#currentFace{position:relative;overflow:hidden;display:block}
+.profile .profileSun .localFace,.profile .profileSun .defaultFace,#currentFace .localFace,#currentFace .defaultFace{
+  position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+#sheet .sheetHead button.sq,#shell .mkSummary button.sq,#areaPicker .sheetHead button.sq,
+#chatGo button.sq,.talk button.sq,#shell .chatHead button.sq{background:var(--coolGlass);box-shadow:var(--glaze);border-radius:50%;corner-shape:round}
+#shell .talk{border-radius:30px;background:var(--coolGlass);box-shadow:var(--glaze);padding:6px;gap:6px}
+#shell .talk textarea#question,#shell .talk textarea#question:focus{border-radius:0;background:none;box-shadow:none;border:0;outline:none;
+  min-height:36px;padding:7px 3px;line-height:1.5}
+#shell .talk button.sq{color:var(--ink)}
+#shell .talk button.sq[data-a=ask]{background:var(--inkCap);color:#fff;box-shadow:var(--inkShadow)}
+.mkFilter{position:relative;margin-block:14px 6px;display:flex;align-items:center;color:var(--key)}
+.mkFilter .ico{position:absolute;inset-inline-start:14px;z-index:1;pointer-events:none}
+#shell .mkFilter input{padding-inline-start:40px;border-radius:24px;box-shadow:var(--edge);background:white;min-width:0}
+#shell .mkFilter input:focus{box-shadow:0 0 0 3px #30303026,inset 0 0 0 1px #303030}
+#mkMatches>small{display:block;margin:10px 2px;color:var(--key)}
+.mkQuote h3,.mkQuote .mkFine,.bookTarget small{overflow-wrap:anywhere}
+.market .mkRec.panel{
+  background:radial-gradient(ellipse at 13% -35%,#303030aa,transparent 62%),
+    linear-gradient(123deg,#191919,#191919);color:white;box-shadow:0 13px 29px -18px #191919a3;
+  grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;gap:10px
+}
+.market .mkRec .mkActions{justify-content:flex-start;gap:8px}
+.market .mkRec .mkActions button.light{
+  background:linear-gradient(161deg,#fff,#f1f1f1);color:#000000;box-shadow:var(--glaze)
+}
+.market .mkRec>.between>span{display:inline-flex;gap:6px;align-items:center}
+.market .mkRec>.between .ico{flex:none}
+.market .mkRec>.mkBreak{overflow-wrap:normal}
+
+/* Travel offer controls: let long Chinese labels break as balanced
+   phrases instead of a single orphan glyph on small, enlarged screens. */
+.landing .postcards>button span:not(.print):not([aria-hidden]),
+.profile .account small,.market .mkActions>button,.mkEmpty>h2{
+  text-wrap:balance;word-break:normal;overflow-wrap:anywhere
+}
+@media(max-width:365px){
+  .landing .postcards>button span:last-child{font-size:clamp(.72rem,3.77vw,.86rem);padding-inline:0}
+  .profile .account{column-gap:10px}
+}
+.mkFacets{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:14px}
+.mkFacets button{display:inline-flex;min-height:40px;padding:8px 14px;border-radius:24px;
+  font-size:.86rem;color:var(--key);background:var(--coolGlass);box-shadow:var(--edge)}
+.mkFacets button[aria-pressed=true]{background:var(--inkCap);color:white;box-shadow:var(--inkShadow)}
+.mkFacts{padding:4px 15px;background:#ffffff;border-radius:20px;margin:14px 0 7px}
+.mkFacts>div{display:flex;gap:16px;font-size:.89rem;line-height:1.5;justify-content:space-between;padding:9px 0}
+.mkFacts>div+div{border-top:1px solid #2929291c}
+.mkFacts dt{color:#000000;flex:none}.mkFacts dd{text-align:right;margin:0;overflow-wrap:anywhere}
+.mkCompare .hint{color:#000000;line-height:1.6}
+#shell .market .mkForm .pair:has(>label:only-child:has(#mkAdults)){grid-template-columns:1fr}
+
+.market .mixOffer{display:grid;gap:10px;padding:17px 18px;grid-template-columns:minmax(0,1fr)}
+.mixOffer small,.mixOffer p{color:#000000;line-height:1.55}
+.market .mkParts>div{flex-wrap:wrap;row-gap:7px}
+.market .mkParts>div .expand{min-width:42%;overflow-wrap:anywhere}
+.market .mkParts>div>strong{font-size:.92rem;text-align:right;margin-inline-start:auto}
+.market .mkParts small{overflow-wrap:anywhere}
+
+.roomPin{display:grid;gap:6px;padding:14px 16px;border-radius:22px;background:linear-gradient(145deg,#f5f5f5,#fff 82%);border:1px solid #ebebeb;overflow-wrap:anywhere;color:#000000}
+.roomPin strong{font-size:17px;font-weight:700}
+.roomPin small,.mkForm .roomPin small{font-size:13px;line-height:1.55;color:#000000}
+.mkForm details.mkTuning[open]>.pair{margin-block:9px;gap:10px}
+.market .mkActions button[data-a=mkWith]{color:#000000}
+.market .mkActions, .market .roomPin .between{flex-wrap:wrap}
+.market .mkActions button{white-space:normal;overflow-wrap:anywhere;min-height:42px}
+
+/* Keep the three quote actions together at normal text size. */
+.market .mkRec .mkActions{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%}
+.market .mkRec .mkActions:has(> button:nth-child(3)){grid-template-columns:1fr 1fr 1.45fr}
+.market .mkRec.panel .mkActions button.light{
+  padding-inline:6px;gap:5px;min-width:0;background:linear-gradient(#fafafaed,#f1f1f1ec);color:#000000
+}
+.market .mkRec.panel .mkActions button.light .ico{flex-shrink:0;width:16px;height:16px}
+.market .mkSummary small,.mkFine,.market>.hint{ text-wrap:pretty }
+@media(max-width:345px){.market .mkRec.panel .mkActions button.light .ico{display:none}}
+
+.matchMany{background:linear-gradient(135deg,#f1f1f1,#fafafa);padding:16px;border:1px solid #ebebeb;border-radius:24px}
+.matchMany p,.matchMany small{font-size:13px;line-height:1.6;color:#000000}
+.matchMany p{margin:0 0 12px}
+.matchMany small:not(:empty){display:block;margin:10px 0 2px;font-weight:600}
