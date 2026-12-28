@@ -70,8 +70,68 @@ const TravelMap=(()=>{
     }
     return saved;
   }
-  // Geographic features are pre-clipped by their bounding box. At high zoom avoid
-  // excessive terrain detail so the city buttons stay legible on small screens.
+  // Keep native paths close to the actual viewport. Merely clipping the final
+  // canvas still leaves continent-sized paths for Android's renderer to tessellate.
+  // Intersect each contour with the four half-planes; discarding outside vertices
+  // would erase the land when the entire screen is inland.
+  function trimRing(p,axis,bound,less){
+    if(p.length<6)return [];
+    const out=[];
+    let x=p[p.length-2],y=p[p.length-1],u=axis?y:x,inside=less?u<=bound:u>=bound;
+    for(let i=0;i<p.length;i+=2){
+      const a=p[i],b=p[i+1],v=axis?b:a,keep=less?v<=bound:v>=bound;
+      if(inside!==keep){
+        const t=(bound-u)/(v-u);
+        if(axis)out.push(x+(a-x)*t,bound);
+        else out.push(bound,y+(b-y)*t);
+      }
+      if(keep)out.push(a,b);
+      x=a;y=b;u=v;inside=keep;
+    }
+    return out;
+  }
+  function shape(path,p,w,h,pad,closed){
+    const l=-pad,r=w+pad,t=-pad,b=h+pad;
+    if(closed){
+      p=trimRing(trimRing(p,0,l,false),0,r,true);
+      p=trimRing(trimRing(p,1,t,false),1,b,true);
+      if(p.length<6)return;
+      path.moveTo(p[0],p[1]);
+      for(let i=2;i<p.length;i+=2)path.lineTo(p[i],p[i+1]);
+      path.closePath();
+      return;
+    }
+    // Open rivers must not acquire closing edges when they leave and re-enter.
+    let connected=false;
+    for(let i=2;i<p.length;i+=2){
+      const x=p[i-2],y=p[i-1],dx=p[i]-x,dy=p[i+1]-y;
+      let a=0,z=1;
+      if(dx){a=Math.max(a,((dx>0?l:r)-x)/dx);z=Math.min(z,((dx>0?r:l)-x)/dx);}
+      else if(x<l||x>r){connected=false;continue;}
+      if(dy){a=Math.max(a,((dy>0?t:b)-y)/dy);z=Math.min(z,((dy>0?b:t)-y)/dy);}
+      else if(y<t||y>b){connected=false;continue;}
+      if(a>=z){connected=false;continue;}
+      if(!connected||a>0)path.moveTo(x+a*dx,y+a*dy);
+      path.lineTo(x+z*dx,y+z*dy);
+      connected=z===1;
+    }
+  }
+  let tile;
+  function paper(c,scale,dx,dy){
+    // Paint the dotted paper in ONE operation. A clip around thousands of
+    // fillRects can replay the full coastline for every dot on older WebViews.
+    if(typeof DOMMatrix==='undefined'||!c.createPattern)return '#fff';
+    if(!tile){
+      tile=document.createElement('canvas');tile.width=tile.height=12;
+      const pen=tile.getContext('2d');
+      pen.fillStyle='#fff';pen.fillRect(0,0,12,12);
+      pen.fillStyle='#e4e4e4';pen.fillRect(0,0,2,2);
+    }
+    const pattern=c.createPattern(tile,'repeat'),pitch=6*scale;
+    if(!pattern?.setTransform)return '#fff';
+    pattern.setTransform(new DOMMatrix([scale/2,0,0,scale/2,dx%pitch,dy%pitch]));
+    return pattern;
+  }
   function backdrop(c,w,h,cam,points=[],scale=1){
     const {s,x,y}=cam;
     const xx=dx=>w/2+(dx-x)*s,yy=dy=>h/2+(y-north(dy))*s;
@@ -82,26 +142,21 @@ const TravelMap=(()=>{
         if(y0>maxY*1000||y1<minY*1000||Math.max(x1-x0,y1-y0)*s<650)continue;
         for(const dx of [-360,0,360]){
           if(xx(x0/1000+dx)>w+2||xx(x1/1000+dx)<-2)continue;
-          const band=latitudes(ps);
+          const band=latitudes(ps),p=[];
           let prevX,prevY;
           for(let n=0;n<ps.length;n+=2){
             const u=xx(ps[n]/1000+dx),v=h/2+(y-band[n/2])*s;
             if(n>0&&Math.abs(u-prevX)+Math.abs(v-prevY)<.65)continue;
-            if(n===0)target.moveTo(u,v);else target.lineTo(u,v);
+            p.push(u,v);
             prevX=u;prevY=v;
           }
-          if(closed)target.closePath();
+          shape(target,p,w,h,8*scale,closed);
         }
       }
     }
     c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
     c.fillStyle='#e7e7e7';c.fillRect(0,0,w,h);
-    c.fillStyle='#fff';c.fill(land);
-    c.save();c.clip(land);
-    const pitch=6*scale;
-    c.fillStyle='rgba(0,0,0,.105)';
-    for(let i=xx(0)%pitch;i<w;i+=pitch)for(let j=yy(0)%pitch;j<h;j+=pitch)c.fillRect(i,j,scale,scale);
-    c.restore();
+    c.fillStyle=paper(c,scale,xx(0),yy(0));c.fill(land);
     c.fillStyle='#e7e7e7';c.fill(water);
     c.lineWidth=.72*scale;c.strokeStyle='rgba(0,0,0,.23)';c.stroke(land);
     c.strokeStyle='rgba(0,0,0,.16)';c.lineWidth=clamp(s/(27*scale),.75,2.5)*scale;c.stroke(line);

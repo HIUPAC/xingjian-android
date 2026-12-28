@@ -108,3 +108,38 @@ test('足迹 · 跨日期变更线的城市按更短的范围构图，缩放时�
   for(const p of [-84,-30,0,27.51,84])assert.ok(Math.abs(p-F.latitude(F.north(p)))<1e-8);
   for(const pts of [[],near.slice(0,1),near,[...near,...points]])assert.ok(F.fit(pts,w,h).s>0);
 });
+
+test('足迹 · 地图及纪念册以视口裁切，放大时不重复回放整块陆地遮罩',()=>{
+  const previous=globalThis.Path2D;
+  try{
+    for(const [w,h,scale,cam] of [
+      [345,370,1,{x:108,y:F.north(32),s:7}],
+      [345,370,1,{x:119.7,y:F.north(31.6),s:117}],
+      [345,370,1,{x:104.06,y:F.north(30.67),s:2220}],
+      [1052,503,2.4,{x:120.6,y:F.north(31.30),s:58}],
+      [1052,503,2.4,{x:119.7,y:F.north(31.6),s:374}],
+      [345,370,1,{x:179.97,y:F.north(-16),s:46}],
+    ]){
+      const margin=9*scale;
+      let rects=0,land=null;
+      globalThis.Path2D=class{
+        count=0;
+        moveTo(x,y){
+          assert.ok(x>=-margin&&x<=w+margin&&y>=-margin&&y<=h+margin);
+          this.count++;
+        }
+        lineTo(x,y){this.moveTo(x,y);}
+        closePath(){}
+      };
+      const ctx={save(){},restore(){},rect(){},beginPath(){},stroke(){},fillText(){},
+        fill(path){land??=path;},fillRect(){rects++;},clip(path){assert.equal(path,undefined);}};
+      F.backdrop(ctx,w,h,cam,[],scale);
+      assert.ok(rects<=2);
+      if(cam.x<170)assert.ok(land.count>=4);
+      if(cam.s>=50)assert.ok(land.count<2500);
+    }
+  }finally{
+    if(previous===undefined)delete globalThis.Path2D;
+    else globalThis.Path2D=previous;
+  }
+});

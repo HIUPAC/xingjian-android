@@ -86,6 +86,8 @@ body[data-page=trail] #top>:last-child{justify-self:end}
 #trailIssue:not(:empty){margin:10px 0;font-weight:580;line-height:1.6;border-left:3px solid #000;padding:6px 13px}
 #memoRunning{padding:15px 0}
 #memoForm[hidden],#memoChoose[hidden]{display:none}
+#sheet button[data-a=memoRevise]>.ico{display:none}
+#sheet .proofLabel{white-space:nowrap}
 #memoReader{display:grid;justify-items:center;gap:12px;padding:7px 0 0}
 #memoPaper{width:min(100%,max(162px,42vh),468px);aspect-ratio:1240/1754;touch-action:pan-y;overflow:hidden;background:#fff;box-shadow:0 6px 20px #0001,0 0 0 1px #0002}
 #memoPaper canvas{display:block;width:100%;height:auto}

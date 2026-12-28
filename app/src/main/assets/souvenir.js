@@ -207,6 +207,9 @@ const Souvenir=(()=>{
     say(c,job.author,LEFT,1663,25,800,520,true);
     say(c,String(n+1).padStart(2,'0')+'   /   '+job.total,RIGHT,1663,24,230,650,false,'right');
   }
+  // The glass layer attaches its own element to the button. Keep it in place
+  // when switching modes instead of serializing and re-inserting generated HTML.
+  const proofButton=()=>btn('memoProof','<span class="proofLabel">预览</span>','book','light grow');
   function open(city=''){
     run=null;reading=null;
     const gs=Passport.groups(db.passport);
@@ -222,7 +225,7 @@ const Souvenir=(()=>{
       ${checkbox('memoNotes','包含日记和心情',true)}
       ${checkbox('memoPhotos','包含照片（含邮票封面）',true)}
       <small>文件未加密，仅保存到你选择的位置。取消勾选照片后，邮票也改用插画。未标注的城市仍有内页。</small></section>`,
-      btn('memoProof','预览','book','light grow')+okBtn('memoSave','保存 PDF'));
+      proofButton()+okBtn('memoSave','保存 PDF'));
   }
   function submit(preview=false){
     const key=val('memoScope');
@@ -239,7 +242,7 @@ const Souvenir=(()=>{
         opts.push([i,'第 '+(opts.length+1)+' 册 · '+p[0].g.name+' 至 '+p[p.length-1].g.name+' / '+p.length+' 页']);
       }
       show('分册保存',`<div id="memoChoose"><p>内页共 ${pages.length} 页。每次最多生成 120 页内页，请逐册保存。</p>${select('memoVolume','选择一册',opts,0)}</div>`,
-        btn('memoProof','预览','book','light grow')+okBtn('memoVolumeSave','保存这一册'));
+        proofButton()+okBtn('memoVolumeSave','保存这一册'));
     }else if(preview)proof(0);
     else pick(0);
   }
@@ -257,8 +260,8 @@ const Souvenir=(()=>{
     const box=document.createElement('section');box.id='memoReader';
     const button=document.querySelector('#sheet [data-a=memoProof]');
     reading={start,form,box,button,scroll:body.scrollTop,page:0,busy:false,
-      title:$('title').textContent,original:button.innerHTML};
-    form.hidden=true;button.dataset.a='memoRevise';button.textContent='继续编辑';
+      title:$('title').textContent};
+    form.hidden=true;button.dataset.a='memoRevise';button.querySelector('.proofLabel').textContent='继续编辑';
     $('title').textContent='纪念册预览'+(run.volume?' · '+run.volume:'');
     box.innerHTML=`<div id="memoPaper"></div><div class="proofNav">
       ${iconBtn('memoTurn','back','-1','上一页')}<span id="memoNumber" role="status"></span>
@@ -280,10 +283,10 @@ const Souvenir=(()=>{
   }
   function revise(){
     if(!reading)return;
-    const {box,button,form,title,original,scroll}=reading;
+    const {box,button,form,title,scroll}=reading;
     reading=null;
     box.remove();form.hidden=false;$('title').textContent=title;
-    button.dataset.a='memoProof';button.innerHTML=original;
+    button.dataset.a='memoProof';button.querySelector('.proofLabel').textContent='预览';
     form.parentElement.scrollTop=scroll;
     if(form.id==='memoForm')run=null;
   }

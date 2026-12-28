@@ -1712,6 +1712,7 @@ regression('纪念册 · 不创建文件也能翻页预览，退回保留选择�
   await bookBridge(page);await click('tab','mine');await click('trailOpen');await click('memoOpen');
   await fill('memoTitle','三秋');await fill('memoBy','写给未来');await $('#memoScope').selectOption('苏州');
   await $('#memoNotes').uncheck();await $('#memoPhotos').uncheck();
+  const proofIcon=await $('[data-a=memoProof] > svg.ico').elementHandle();
   await click('memoProof');await text('#memoNumber',/封面.*共 2 页/);
   assert.equal(await $('#memoPaper canvas').getAttribute('aria-label'),'三秋 · 封面');
   assert.equal(await $('[data-a=memoTurn]').first().isDisabled(),true);
@@ -1722,6 +1723,8 @@ regression('纪念册 · 不创建文件也能翻页预览，退回保留选择�
   await text('#memoNumber',/封面/);
   assert.equal(await page.evaluate(()=>mockAndroid.book.title),undefined);
   await click('memoRevise');assert.equal(await $('#memoBy').inputValue(),'写给未来');
+  assert.equal(await proofIcon.evaluate(el=>el.isConnected),true);
+  await text('[data-a=memoProof]',/预览/);
   assert.equal(await $('#memoTitle').inputValue(),'三秋');assert.equal(await $('#memoScope').inputValue(),'苏州');
   assert.equal(await $('#memoNotes').isChecked(),false);assert.equal(await $('#memoPhotos').isChecked(),false);
   await click('memoProof');await text('#memoNumber',/封面/);await click('close');
