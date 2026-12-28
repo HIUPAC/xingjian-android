@@ -17,10 +17,10 @@ function render(reset=false){
   $('top').innerHTML=chat||explore?'':home?`${brand()}<div class="actions">${bell()}${t?btn('new','新建','plus','topCreate'):''}</div>`:
     mine?`<strong>我的</strong><div class="actions">${btn('settings','设置','settings','headAction')}</div>`:
     orders?`<strong>我的订单</strong><div class="actions">${btn('fareMenu','平台订单','external','headAction')}</div>`:
-    `${iconBtn('back','back','','返回')}<b>${({postAlbum:'城市邮册',postCity:'城市记忆',market:'查价比选',guide:'位置与步行',weekend:tab==='weekend'?Week.heading():'',ledger:'同行与订单',settings:'设置与备份',inbox:'提醒中心',detail:'行程日历',bag:'旅行行囊'})[tab]||''}</b>${tab==='postAlbum'?btn('postNew','记录','plus','headAction','','记录到访城市'):tab==='postCity'?btn('postDownload','存为图片','download','headAction','','保存邮票为图片'):tab==='detail'?toolsButton():tab==='market'?iconBtn('mkNotebook','receipt','','我的报价'):tab==='inbox'?iconBtn('ntSettings','settings','','提醒设置'):'<span class="sq" aria-hidden="true"></span>'}`;
+    `${iconBtn('back','back','','返回')}<b>${({trail:'旅行足迹',postAlbum:'城市邮册',postCity:'城市记忆',market:'查价比选',guide:'位置与步行',weekend:tab==='weekend'?Week.heading():'',ledger:'同行与订单',settings:'设置与备份',inbox:'提醒中心',detail:'行程日历',bag:'旅行行囊'})[tab]||''}</b>${tab==='trail'?(db.passport?.length&&!Footprints.placing()?btn('memoOpen','纪念册','book','headAction','','制作旅行纪念册'):'<span></span>'):tab==='postAlbum'?btn('postNew','记录','plus','headAction','','记录到访城市'):tab==='postCity'?btn('postDownload','存为图片','download','headAction','','保存邮票为图片'):tab==='detail'?toolsButton():tab==='market'?iconBtn('mkNotebook','receipt','','我的报价'):tab==='inbox'?iconBtn('ntSettings','settings','','提醒设置'):'<span class="sq" aria-hidden="true"></span>'}`;
   $('nav').hidden=!(explore||home||mine||orders);
   LiquidTabs.update(tab);
-  $('main').innerHTML=tab==='postCity'?Postbook.cityPage():tab==='postAlbum'?Postbook.album():tab==='market'?Market.view():tab==='guide'?Guidance.view():tab==='weekend'?Week.view():tab==='ledger'?Ledger.view():home?landing():mine?profile():explore?explorer():chat?chatView():orders?Orders.view():tab==='inbox'?Reminders.view():tab==='bag'?bag():tab==='settings'?settings():dashboard();
+  $('main').innerHTML=tab==='trail'?Footprints.view():tab==='postCity'?Postbook.cityPage():tab==='postAlbum'?Postbook.album():tab==='market'?Market.view():tab==='guide'?Guidance.view():tab==='weekend'?Week.view():tab==='ledger'?Ledger.view():home?landing():mine?profile():explore?explorer():chat?chatView():orders?Orders.view():tab==='inbox'?Reminders.view():tab==='bag'?bag():tab==='settings'?settings():dashboard();
   if($('days')){
     const a=$('days').querySelector('.on');
     if(a)$('days').scrollLeft=a.offsetLeft-$('days').offsetLeft-38;
@@ -30,6 +30,7 @@ function render(reset=false){
   if(reset)window.scrollTo(0,0);
   Motion.render(before);
   Postbook.paint();
+  Footprints.mount();
 }
 function landing(){
   const t=trip(),all=db.trips.filter(t=>!t.trash);
@@ -71,7 +72,7 @@ function profile(){
       <button class="account" data-a="account"><span class="profileSun">${Portrait.circle()}</span><span class="expand"><b>${h(db.profile.name)}</b>
         <small>${h(db.profile.region||db.profile.origin||'编辑头像与旅行偏好')}</small></span>${icon('chevron',17)}</button>
     </section>
-    ${Postbook.feature()}
+    ${Postbook.feature()+Footprints.entry()}
     <div class="menu kept">
       ${row('library','我的行程','folder','')+row('favs','收藏地点','heart','')+(list.length?row('expenseQuick','旅行账本','receipt',''): '')+
         (notes?row('stories','行程手记','note',notes+' 篇随笔'):'')+row('mkNotebook','手填报价','tag','','saved')}
@@ -83,6 +84,7 @@ function profile(){
 function settings(){
   return `<section class="single settingsPage">
     <div class="card menu">${row('typeSettings','字体与动效','type',Appearance.label()+' · 底栏玻璃效果')}${row('ntSettings','后台提醒','bell',Reminders.description(Reminders.state()))}
+    ${row('trailControl','自动记录足迹','locate',Footprints.state().on?'已开启 · 管理定位':'到访自动盖邮票，排除路过和中转')}
     ${row('mapKey','高德地图','map',Host.hasMap()?'已配置 · 地图、地点、路线与天气':'配置 Web 服务 Key')}
     ${row('mkAccount','途牛查价','layers','手机授权、查询限制与断开连接')+row('key','小米 MiMo','spark',configHint())}</div>
     <div class="card menu">${row('export','导出本机备份','download','行程、账本、对话与城市邮册')+row('restore','从备份导入','folder','选择 JSON 或含照片的 ZIP')+row('trash','回收站','delete',db.trips.filter(t=>t.trash).length+' 个行程')}</div>
@@ -93,9 +95,9 @@ function settings(){
       <p>本机输入的密钥加密保存。地图与预报直连高德。开启天气提醒后会联网查询临近出发的城市，关闭后清除天气缓存。</p>
       <p>综合查价会按所选品类向途牛（如已连接）、同程、Kiwi.com、Brek、JTR 发送必要的城市、日期、人数、儿童年龄和商品条件；外币参考价使用欧洲央行汇率。网页查价会读取同程公开页，查票种还会向去哪儿发送景区名。核对规格和预订时会打开对应平台的商品页。不会使用浏览器现有登录信息抓取报价。</p>
       <p>途牛查价通过本机浏览器授权，所选出行条件发给途牛。只有选择 MiMo 比较后才发送去标识化报价、日期和人数等。行笺不代下单、退订或支付。</p>
-      <p>地区联想在本机完成。点「高德核对」才会将所填地址发给高德核对地区。高德定位仅在你开启时使用。坐标发送给高德进行转换和地址解析，步行引导期间会更新位置。切到后台停止，不写入备份和对话。</p>
+      <p>地区联想在本机完成。点「高德核对」才会将所填地址发给高德核对地区。高德定位仅在你开启时使用。坐标发送给高德进行转换和地址解析，步行引导期间会更新位置。步行引导切到后台停止，不写入备份和对话。</p><p>自动记录需要单独开启。通过系统前台服务在锁屏或切到后台时继续判断，通知栏可以停止。离线识别到访城市，只保存城市和日期，不保存或上传定位轨迹。手动地图标注只保存约 0.1° 的位置。纪念册 PDF 可能包含个人照片和日记，请保存在可信位置。</p>
       ${btn('getKey','高德 Key 申请说明','external','plain mini')}</details>
-    <div class="about">${face()} 行笺　6.1.0</div></section>`;
+    <div class="about">${face()} 行笺　6.2.0</div></section>`;
 }
 function dashboard(){
   const t=trip(),d=day(),q=d.draft,p=current(),out=d.dirty?null:p?.plan;

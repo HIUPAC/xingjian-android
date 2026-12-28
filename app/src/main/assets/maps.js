@@ -71,7 +71,7 @@ function explorer(){
     <div class="drawer"><button data-a="expandMap" aria-label="展开地点" aria-controls="mapItems" aria-expanded="false" class="grip"></button>
       <div class="between mapCaption"><button data-a="expandMap" class="mapToggle" aria-controls="mapItems" aria-expanded="false">
       ${geo.custom?'行程地点':'收藏地图'}${geo.points.length?' · '+geo.points.length:''}${icon('up',18)}</button>
-      ${btn('rideDidi','滴滴打车','car','mini tint')}</div>
+      ${geo.custom?'':btn('trailOpen','足迹','globe','mini plain','','旅行足迹地图')}${btn('rideDidi','滴滴打车','car','mini tint')}</div>
       <div class="mapItems" id="mapItems" inert>${pageNav}${mapPoints().map((s,i)=>row('pin',(i+1)+'　'+s.name,'pin',s.address,i)).join('')||row('favs','查看收藏','heart','共 '+db.favorites.length+' 个地点')}</div></div></section>`;
 }
 function bindMap(node,scope,points){

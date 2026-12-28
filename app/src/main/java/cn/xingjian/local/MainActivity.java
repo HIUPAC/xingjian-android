@@ -28,7 +28,7 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
     private static final String ROOT = "https://appassets.androidplatform.net/";
     private static final int OPEN = 1, SAVE = 2, PHOTO = 3, SPEECH = 4, HTML = 5, ICS = 6, TICKETS = 7, NOTIFICATIONS = 8, PRICES = 9, PORTRAIT = 10,
-            MEMORY_PHOTOS = 21, STAMP_PNG = 22, PORTABLE = 23, LIMIT = 4 * 1024 * 1024;
+            MEMORY_PHOTOS = 21, STAMP_PNG = 22, PORTABLE = 23, MEMO = 24, LIMIT = 4 * 1024 * 1024;
     static final Object FILE_LOCK = new Object();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     // Request state is changed on the UI thread. A queued worker rechecks its
@@ -43,6 +43,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService vision = Executors.newSingleThreadExecutor();
     private OfferService offers;
     private LocalPortrait portrait;
+    private AlbumExport album;
     private PostPhotos photos;
     private String photoJob;
     private int photoLimit;
@@ -64,6 +65,7 @@ public final class MainActivity extends Activity {
         super.onCreate(instance);
         TripAlerts.channels(this);
         portrait = new LocalPortrait(this);
+        album = new AlbumExport(this,status->notifyPage("memoProgress",status));
         offers=new OfferService(this,network,message -> notifyPage("marketAuth",message));
         ai = new SecureMiMo(this);
         bills = new BillCapture(this,vision,network,ai,this::notifyPage,()->foreground);
@@ -102,7 +104,10 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 way.stop();
+                enableHours=-1;asking=0;omit="";
                 bills.reset();
+                album.cancel(null);
+                if(pendingExportCode==MEMO){pendingExport=null;pendingExportCode=0;}
                 ready = false;
                 priceGrant = 0;
                 lastInteraction = 0;
@@ -112,6 +117,7 @@ public final class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if ((ROOT + "index.html").equals(url)) {
                     ready = true;
+                    trailChanged.run();
                     receiveText();
                 }
             }
@@ -126,12 +132,12 @@ public final class MainActivity extends Activity {
                     }
                     String mime = switch (name) {
                         case "index.html" -> "text/html";
-                        case "app.css", "weekend.css", "ledger.css", "cashbook.css", "changes.css", "sunrise.css", "journey.css", "local.css", "glass-base.css", "glass.css", "folio.css", "postbook.css" -> "text/css";
+                        case "app.css", "weekend.css", "ledger.css", "cashbook.css", "changes.css", "sunrise.css", "journey.css", "local.css", "glass-base.css", "glass.css", "folio.css", "postbook.css", "trail.css" -> "text/css";
                         case "coast.png", "postcards.png", "camp.png", "beacon.png" -> "image/png";
                         case "sun.svg" -> "image/svg+xml";
                         case "song.woff2", "fang.woff2", "wenkai.woff2" -> "font/woff2";
                         case "planner.js", "maps.js", "assistant.js", "imports.js", "views.js", "atlas.js",
-                                "areas.js", "regions.js", "portrait.js", "passport.js", "postage.js", "postbook.js", "app.js", "store.js", "icons.js", "weekend.js", "ledger.js", "receipts.js", "cashbook.js", "changes.js",
+                                "areas.js", "regions.js", "portrait.js", "passport.js", "postage.js", "postbook.js", "trailcities.js", "trailearth.js", "travelmap.js", "footprints.js", "souvenir.js", "app.js", "store.js", "icons.js", "weekend.js", "ledger.js", "receipts.js", "cashbook.js", "changes.js",
                                 "tickets.js", "orders.js", "reminders.js", "advisor.js", "fares.js", "quotes.js", "rates.js", "inventory.js", "bookings.js", "live.js", "mix.js", "market.js",
                                 "guidance.js", "motion.js", "glass-kit.js", "glass.js" -> "application/javascript";
                         default -> null;
@@ -157,13 +163,15 @@ public final class MainActivity extends Activity {
         super.onWindowFocusChanged(focused);
         foreground = focused;
         if (!focused) lastInteraction = 0;
-        else if(way!=null)way.resume();
+        else if(way!=null){way.resume();startIfGranted();}
     }
 
     @Override protected void onResume() {
         super.onResume();
         foreground = hasWindowFocus();
         way.visibility(true);
+        VisitService.listen(trailChanged);
+        if(ready){trailChanged.run();startIfGranted();}
         syncAlerts();
     }
 
@@ -171,6 +179,7 @@ public final class MainActivity extends Activity {
         foreground = false;
         priceGrant = 0;
         lastInteraction = 0;
+        VisitService.detach(trailChanged);
         way.visibility(false);
         super.onPause();
     }
@@ -189,6 +198,12 @@ public final class MainActivity extends Activity {
     private void receiveText() {
         Intent in = getIntent();
         if (in == null) return;
+        if (VisitService.OPEN.equals(in.getAction())) {
+            // View-only hint: never start or stop recording from an activity intent.
+            setIntent(new Intent());
+            if(VisitService.active())notifyPage("trailNotice","");
+            return;
+        }
         if (TripAlerts.OPEN.equals(in.getAction())) {
             setIntent(new Intent());
             JSONObject item=TripAlerts.resolve(this,in);
@@ -326,15 +341,20 @@ public final class MainActivity extends Activity {
     private void open(Intent intent, int code, String export) {
         externalAction(() -> {
             try {
-                if (code == SAVE || code == ICS || code == STAMP_PNG || code == PORTABLE) {
-                    if (pendingExport != null) {toast("请先完成当前的文件保存。"); return;}
+                if (code == SAVE || code == ICS || code == STAMP_PNG || code == PORTABLE || code == MEMO) {
+                    if (pendingExport != null) {
+                        if(code==MEMO)notifyPage("memoProgress","cancel");
+                        toast("请先完成当前的文件保存。"); return;
+                    }
                     pendingExport = export;
                     pendingExportCode = code;
                 }
+                if(code==MEMO)notifyPage("memoProgress","choose");
                 if (code == 0) startActivity(intent);
                 else startActivityForResult(intent, code);
             } catch (ActivityNotFoundException | SecurityException e) {
-                if (code == SAVE || code == ICS || code == STAMP_PNG || code == PORTABLE) {pendingExport = null; pendingExportCode = 0;}
+                if (code == SAVE || code == ICS || code == STAMP_PNG || code == PORTABLE || code == MEMO) {pendingExport = null; pendingExportCode = 0;}
+                if(code==MEMO)notifyPage("memoProgress","cancel");
                 if (code == PRICES) notifyPage("priceCancel","");
                 toast(Intent.ACTION_INSERT.equals(intent.getAction())
                         ? "未找到可编辑的系统日历，请改为保存 .ics 文件。"
@@ -400,6 +420,14 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode,permissions,results);
         if(requestCode==NOTIFICATIONS)syncAlerts();
         if(requestCode==WayLocation.PERMISSION)way.granted();
+        if(asking!=0&&requestCode==asking){
+            asking=0;
+            if(requestCode==TRAIL_LOCATION&&!VisitService.permission(this))
+                trailFail("未获得精确位置。仍可以手动补记城市，不会自动定位。");
+            else if(requestCode==TRAIL_NOTIFICATION&&!VisitService.visible(this))
+                trailFail("未允许通知，已取消自动记录。");
+            else startIfGranted();
+        }
     }
     private void notificationPermission(){
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -423,7 +451,64 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static final int TRAIL_LOCATION=32, TRAIL_NOTIFICATION=33;
+    private final Runnable trailChanged=()->notifyPage("trailChanged","");
+    private int enableHours=-1,asking;
+    private String omit="";
+    private long consentTime;
+
+    private void trailFail(String reason){
+        enableHours=-1;asking=0;omit="";
+        notifyPage("trailError",reason);
+    }
+    private void beginVisits(int hours,String city){
+        if(VisitService.active()||asking!=0)return;
+        if(hours!=24&&hours!=168&&hours!=0)return;
+        enableHours=hours;omit=city==null||city.length()>32?"":city;
+        consentTime=SystemClock.elapsedRealtime();
+        startIfGranted();
+    }
+    private void startIfGranted(){
+        if(enableHours<0||asking!=0||!foreground||!ready||!localPage())return;
+        if(SystemClock.elapsedRealtime()-consentTime>180000){
+            trailFail("已取消，请重新开启自动记录。");return;
+        }
+        try{
+            if(!VisitService.systemOn(this)){
+                trailFail("请先打开手机的定位开关，再开启自动记录。");return;
+            }
+            if(!VisitService.permission(this)){
+                asking=TRAIL_LOCATION;
+                requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION},asking);
+                return;
+            }
+            if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    !=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                asking=TRAIL_NOTIFICATION;
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},asking);
+                return;
+            }
+            if(!VisitService.visible(this)){
+                trailFail("请先在系统设置允许行笺显示自动记录通知，方便随时停止。");return;
+            }
+            startForegroundService(VisitService.intent(this,enableHours,omit));
+            enableHours=-1;omit="";
+        }catch(RuntimeException unavailable){trailFail("自动记录未启动，请检查系统权限后重试。");}
+    }
+
     public final class Bridge {
+        @JavascriptInterface public String trailState(){return VisitService.snapshot(MainActivity.this);}
+        @JavascriptInterface public boolean trailAck(String ids){return VisitService.ack(MainActivity.this,ids);}
+        @JavascriptInterface public void trailStart(int hours,String city){externalAction(()->beginVisits(hours,city));}
+        @JavascriptInterface public void trailStop(){
+            externalAction(()->{enableHours=-1;omit="";VisitService.stop(MainActivity.this);});
+        }
+        @JavascriptInterface public void trailSettings(boolean gps){
+            Intent intent=gps?new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS):
+                new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));
+            open(intent,0);
+        }
         @JavascriptInterface public String alertState(){return TripAlerts.state(MainActivity.this);}
         @JavascriptInterface public String localWeather(String city){return TripAlerts.forecast(MainActivity.this,city);}
         @JavascriptInterface public void alertAction(String action,String value){
@@ -570,6 +655,17 @@ public final class MainActivity extends Activity {
             // Queue behind decoding, so late callbacks cannot leave staged images behind.
             vision.execute(()->{ synchronized(FILE_LOCK){photos.release(job,data);} });
         }
+        @JavascriptInterface public void beginMemo(String title,int count) {
+            if(count<2||count>AlbumPdf.MAX_PAGES||title==null||title.length()>70){
+                notifyPage("memoProgress","failed");return;
+            }
+            String safe=title.replaceAll("[^\\p{L}\\p{N} _-]","").trim();
+            open(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/pdf").putExtra(Intent.EXTRA_TITLE,(safe.isEmpty()?"行笺-旅行纪念册":safe)+".pdf"),
+                    MEMO,Integer.toString(count));
+        }
+        @JavascriptInterface public void memoPage(String id,int n,String data){album.page(id,n,data);}
+        @JavascriptInterface public void memoCancel(String id){if(id!=null)album.cancel(id);}
         @JavascriptInterface public void savePostcard(String png) {
             if(png==null||!png.startsWith("iVBORw0KGgo")||png.length()>7*1024*1024){
                 toast("未能生成邮票图片，请缩小照片后重试。");return;
@@ -904,6 +1000,12 @@ public final class MainActivity extends Activity {
         }
         String content = pendingExportCode == code ? pendingExport : null;
         if (pendingExportCode == code) {pendingExport = null; pendingExportCode = 0;}
+        if(code==MEMO){
+            if(result!=RESULT_OK||content==null||intent==null||intent.getData()==null)
+                notifyPage("memoProgress","cancel");
+            else album.start(intent.getData(),Integer.parseInt(content));
+            return;
+        }
         if (result != RESULT_OK || intent == null || intent.getData() == null) {
             if (code == PHOTO) notifyPage("photoCancel","");
             if (code == PRICES) notifyPage("priceCancel","");
@@ -961,12 +1063,14 @@ public final class MainActivity extends Activity {
         foreground = false;
         requesting = false;
         generation++;
+        VisitService.detach(trailChanged);
         bills.destroy();
         io.shutdownNow();
         way.stop();
         offers.login.end();
         publicPrices.clear();
         network.shutdownNow();
+        album.shutdown();
         vision.shutdownNow();
         web.removeJavascriptInterface("Host");
         web.destroy();

@@ -34,7 +34,8 @@ $jars = @(
     Find-XingjianJar 'com.squareup.okio' 'okio' '1.17.2'
 )
 $sources = Join-Path (Split-Path -Parent $PSScriptRoot) 'app\src\main\java\cn\xingjian\local'
-$names = @('SecureMiMo', 'AmapClient', 'GuideReader', 'AlertPlan', 'OfferQuery', 'WebFares', 'OpenInventory', 'BillTable')
+$names = @('SecureMiMo', 'AmapClient', 'GuideReader', 'AlertPlan', 'OfferQuery', 'WebFares', 'OpenInventory', 'BillTable', 'VisitAtlas', 'VisitEvidence', 'AlbumPdf')
+$assets=Join-Path (Split-Path -Parent $PSScriptRoot) 'app\src\main\assets'
 $files = foreach ($name in $names) {
     Join-Path $sources "$name.java"
     Join-Path $PSScriptRoot "$($name)Test.java"
@@ -62,7 +63,7 @@ try {
     foreach ($name in $names) {
         $libraries = if ($name -eq 'SecureMiMo') { $android } else { @($layout) + $jars }
         $runtimePath = (@($output) + $libraries) -join [IO.Path]::PathSeparator
-        & $java '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' -ea -cp $runtimePath "cn.xingjian.local.$($name)Test"
+        & $java '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' "-Dxingjian.assets=$assets" -ea -cp $runtimePath "cn.xingjian.local.$($name)Test"
         if ($LASTEXITCODE -ne 0) { throw "$name offline test failed." }
     }
     if($ReadOnlySmoke) {

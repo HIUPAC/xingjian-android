@@ -9,7 +9,7 @@ const Postbook=(()=>{
   const when=d=>d===today()?'今天':dateLabel(d);
   const thumb=(id,n=1,small=true)=>`<img alt="旅行照片 ${n}" loading="lazy" src="${path(id,small)}">`;
   const paper=(g=null,large=false)=>`<canvas width="300" height="348" data-post="${h(g?.key||'')}" class="postPrint${large?' big':''}" role="img" aria-label="${g?h(g.name+' · 首次到访 '+g.first+' 的城市邮票'):'帆船邮票插画'}"></canvas>`;
-  let current='',origin='mine',returnY=0,viaBook=false,bookY=0,query='',limit=20,shown=12;
+  let albumFrom='mine',albumScroll=0,current='',origin='mine',returnY=0,viaBook=false,bookY=0,query='',limit=20,shown=12;
   let editor=null,viewer=null,fresh='',watch=null;
   function groups(){return Passport.groups(list());}
   function paint(){
@@ -77,6 +77,7 @@ const Postbook=(()=>{
     return `<section class="postPage postAlbum">
       <h1>走过 ${gs.length} 座城市</h1>
       <p>${list().length} 条记忆　·　${gs.reduce((n,g)=>n+g.count,0)} 张照片</p>
+      <div class="trailTools">${btn('trailOpen','足迹地图','globe','plain')+(gs.length?btn('memoOpen','制作纪念册','book','plain'):'')}</div>
       ${gs.length>4||query?`<label class="postSearch">${icon('search',18)}<input id="postFilter" type="search" aria-label="搜索城市或文字" maxlength="48" value="${h(query)}" placeholder="搜索城市或写下的文字"></label>`:''}
       <div id="postResults">${albumGrid()}</div>
       ${gs.length?'':feature()}
@@ -85,7 +86,7 @@ const Postbook=(()=>{
   function entry(e,showPrompt){
     const link=db.trips.find(t=>t.uid===e.trip&&!t.trash);
     return `<article class="postEntry" id="memory_${e.id}">
-      <div class="between"><div class="postWhen"><time datetime="${e.date}">${when(e.date)}</time>${e.mood?`<span>${h(e.mood)}</span>`:''}</div>${btn('postEdit','编辑','edit','plain mini',e.id,'编辑 '+e.date+' 的记忆')}</div>
+      <div class="between"><div class="postWhen"><time datetime="${e.date}">${when(e.date)}</time>${e.automatic?'<span>自动到访</span>':''}${e.mood?`<span>${h(e.mood)}</span>`:''}</div>${btn('postEdit','编辑','edit','plain mini',e.id,'编辑 '+e.date+' 的记忆')}</div>
       ${e.text?`<p>${h(e.text)}</p>`:(!e.photos.length&&!e.mood&&showPrompt?`<button class="postContinue" data-a="postEdit" data-i="${e.id}">${icon('imagePlus',17)} 添加照片或写几句</button>`:'')}
       ${e.photos.length?`<div class="postPhotos n${e.photos.length}">${e.photos.map((p,n)=>`<button class="postPhoto" data-a="postSee" data-i="${e.id}:${n}">${thumb(p,n+1,e.photos.length>1)}</button>`).join('')}</div>`:''}
       ${link?`<button class="postRelated" data-a="switch" data-i="${link.uid}">${icon('book',15)} ${h(link.name)} ${icon('chevron',13)}</button>`:''}
@@ -98,14 +99,15 @@ const Postbook=(()=>{
     return `<section class="postPage postCity">
       <div class="postHero">${paper(g,true)}</div>
       <h1>${h(g.name)}</h1><p>${first}</p>
-      <div class="postCompose">${btn('postWrite','写记忆','note','primary')+btn('postPhoto','加照片','imagePlus','light')}</div>
+      <div class="postCompose">${btn('postWrite','写日记','note','primary')+btn('postPhoto','加照片','imagePlus','light')}</div>
       <div class="postRule"><b>${g.items.length} 条记忆</b><small>${g.count} 张照片</small></div>
       ${g.items.slice(0,shown).map(e=>entry(e,g.items.length>1)).join('')}
       ${shown<g.items.length?btn('postEarlier','更早的记忆','down','plain full'):''}
+      ${btn('memoCity','制作这座城市的纪念册','book','light full cityFolio',g.key)}
     </section>`;
   }
   function launchAlbum(){
-    if(!['postAlbum','postCity'].includes(tab)){origin=tab;returnY=scrollY;}
+    if(!['postAlbum','postCity'].includes(tab)){albumFrom=tab;albumScroll=scrollY;}
     query='';limit=20;tab='postAlbum';render(true);
   }
   function visit(k,anchor=null){
@@ -121,6 +123,7 @@ const Postbook=(()=>{
   }
   function back(){
     if(tab==='postCity'&&viaBook){tab='postAlbum';render(true);scrollTo(0,bookY);return true;}
+    if(tab==='postAlbum'){origin=albumFrom;returnY=albumScroll;}
     tab=origin==='detail'&&!trip()?'plan':origin;render(true);scrollTo(0,returnY);return true;
   }
   function persist(change){
@@ -129,11 +132,13 @@ const Postbook=(()=>{
     catch(error){db.passport=prev;throw error;}
   }
   function tripMatch(t){
-    return list().find(e=>e.trip===t.uid&&key(e.city)===key(t.city));
+    return list().find(e=>e.trip===t.uid&&(key(e.city)===key(t.city)||TravelMap.canonical(e.city)===TravelMap.canonical(t.city)));
   }
   function tripLink(t,cls=''){
     const exists=tripMatch(t),end=J.dateAt(t.date,t.days.length-1),past=end<today();
     if(!exists&&t.date>today())return '';
+    if(!exists&&!past&&Footprints.state().on)
+      return btn('trailOpen','<span>自动记录足迹中</span>','locate','postCheckin '+cls);
     return `<button class="postCheckin ${cls}" data-a="postArrive" data-i="${t.uid}">${icon(exists?'book':'pin',18)}
       <span>${exists?'翻看城市记忆':past?'补记这趟旅行':'我到了，盖邮票'}</span>${icon('chevron',15)}</button>`;
   }
@@ -141,7 +146,8 @@ const Postbook=(()=>{
     const t=db.trips.find(t=>t.uid===id&&!t.trash);
     requireThat(t&&t.date<=today(),'还没出发，到达后再盖邮票吧。');
     const k=key(t.city);
-    if(tripMatch(t))return visit(k);
+    const saved=tripMatch(t);
+    if(saved)return visit(key(saved.city));
     if(J.dateAt(t.date,t.days.length-1)<today())return form({name:t.city,trip:t.uid,date:t.date});
     const old=group(k);
     const last=old?.items.find(e=>e.date===today()&&!e.trip);
@@ -228,12 +234,18 @@ const Postbook=(()=>{
     requireThat(Passport.dateOK(date)&&date<=today(),'请选择真实到访的日期，不能晚于今天。');
     const e={...editor.entry,city:name,date,text:val('postText')};
     const k=key(name),g=group(k);
-    const candidates=db.trips.filter(t=>!t.trash&&key(t.city)===k&&t.date<=date&&J.dateAt(t.date,t.days.length-1)>=date);
+    // Editing an automatically matched note must not lose a differently spelt
+    // trip (e.g. 上海 and Shanghai). Still never guess between multiple trips.
+    const canonical=TravelMap.canonical(name);
+    const candidates=db.trips.filter(t=>!t.trash&&TravelMap.canonical(t.city)===canonical&&
+      t.date<=date&&J.dateAt(t.date,t.days.length-1)>=date);
     const t=candidates.find(t=>t.uid===e.trip)||(candidates.length===1?candidates[0]:null);
     e.trip=t?.uid||'';
     if(!e.photos.includes(e.cover)||key(editor.entry.city)!==k)delete e.cover;
     const old=get(e.id);
-    if(key(editor.entry.city)!==k)delete e.illustrated;
+    if(key(editor.entry.city)!==k){delete e.illustrated;delete e.anchor;delete e.automatic;}
+    if(!e.anchor&&g?.anchor)e.anchor=g.anchor.slice();
+    if(e.date!==editor.entry.date)delete e.automatic;
     if(!e.photos.length)delete e.mediaTag;
     else if(!old||!e.mediaTag||e.photos.join()!==old.photos.join())e.mediaTag=J.uid();
     if(!old&&!e.mood&&!e.text&&!e.photos.length&&g?.items.some(x=>x.date===date)){
@@ -256,8 +268,8 @@ const Postbook=(()=>{
     persist(items=>items.splice(items.findIndex(e=>e.id===id),1));
     close();
     if(group(current))render(true);
-    else if(viaBook)back();
-    else if(list().length){tab='postAlbum';query='';render(true);}
+    else if(viaBook||origin==='trail')back();
+    else if(list().length){albumFrom=origin;albumScroll=returnY;tab='postAlbum';query='';render(true);}
     else back();
     toast('已删除记忆，不会影响手机相册');
   }
@@ -344,5 +356,5 @@ const Postbook=(()=>{
       $('postResults').innerHTML=albumGrid();paint();
     }
   });
-  return {feature,album,cityPage,back,tripLink,action,paint,received,finish,question};
+  return {paper,feature,album,cityPage,back,tripLink,action,paint,received,finish,question};
 })();

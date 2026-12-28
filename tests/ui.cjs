@@ -1541,3 +1541,219 @@ regression('邮册 · 步行结束不自动留下足迹，点击到访才记城�
   assert.doesNotMatch(await page.evaluate(()=>Host.load()),/私密|120\.17|30\.26/);
   await click('back');await text('.explorer',/杭州|地图|搜索|收藏|城市|地点/);
 });
+
+
+// The bridge below exists only in the test browser. It never grants real permissions.
+async function visitBridge(page){
+  await page.evaluate(()=>{
+    const s=mockAndroid.visits={pending:[],on:false,log:[]};
+    Host.trailState=()=>JSON.stringify(s);
+    Host.trailStart=(hours,exclude)=>s.log.push(['start',hours,exclude]);
+    Host.trailStop=()=>{s.on=false;s.log.push(['stop']);};
+    Host.trailAck=ids=>{
+      const ack=JSON.parse(ids);s.log.push(['ack',...ack]);s.pending=s.pending.filter(v=>!ack.includes(v.id));return true;
+    };
+    window.sampleVisit=(city,n)=>s.pending.push({city,date:J.dateAt(),id:'auto_'+String(n).padStart(32,'0')});
+    window.signalVisit=()=>nativeResult('trailChanged','');
+  });
+}
+regression('足迹 · 未选时长和授权不启动，拒绝可回退，写入成功才确认领取；不重复、不发送定位',async({page,$,click,text,fill})=>{
+  await visitBridge(page);
+  await click('tab','mine');await click('trailOpen');
+  await text('.trailIntro',/从第一座城市开始/);await fitsScreen(page);
+  assert.equal(await $('.trailMark').count(),0);
+  await click('trailControl');await text('#trailSetup',/不上传定位/);
+  await page.evaluate(()=>document.querySelector('[data-a=trailStart]').click());
+  await fill('trailExclude','没有这样的城市');await click('trailStart');await text('#trailIssue',/没有匹配/);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.visits.log),[]);
+  await fill('trailExclude','江苏省南京市');await $('#trailDuration').selectOption('24');await click('trailStart');
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.visits.log),[['start',24,'南京']]);
+  await page.evaluate(()=>nativeResult('trailError','未获得精确位置'));
+  await text('#trailIssue',/未获得/);await click('close');assert.deepEqual(await journal(page),[]);
+  await click('trailControl');await click('trailStart');
+  await page.evaluate(()=>{mockAndroid.visits.on=true;signalVisit();});
+  await text('#trailStatus',/已开启/);
+  assert.equal(await $('#overlay').isVisible(),false);
+  await page.evaluate(()=>{
+    sampleVisit('上海',1);const save=Host.store;
+    Host.store=()=>false;signalVisit();Host.store=save;
+  });
+  assert.deepEqual(await journal(page),[]);assert.equal(await page.evaluate(()=>mockAndroid.visits.pending.length),1);
+  await page.evaluate(()=>{signalVisit();sampleVisit('上海市',2);signalVisit();});
+  const entries=await journal(page);
+  assert.equal(entries.length,1);
+  assert.equal(entries[0].automatic,true);
+  assert.deepEqual(Object.keys(entries[0]).sort(),['automatic','city','date','id','mood','photos','text','trip']);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.visits.pending),[]);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.prompts),[]);
+  await text('.trailIntro',/点亮了 1 座城市/);
+  await $('.trailMark').tap();await text('.postEntry',/自动到访/);
+  await click('postWrite');await fill('postText','小路的尽头有一排梧桐。');await click('postCommit');
+  await text('.postEntry',/梧桐/);await click('back');await click('trailControl');await click('trailStop');
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.visits.log.at(-1)),['stop']);
+  await page.reload();await click('tab','mine');await click('trailOpen');
+  assert.equal(await $('.trailItem').count(),1);await text('.trailItem',/梧桐|上海/);
+},{width:320,height:680});
+regression('足迹 · 通知只查看正在运行的记录，不能启动定位或覆盖正在撰写的记忆',async({page,$,click,fill,text})=>{
+  await visitBridge(page);
+  const hint=()=>page.evaluate(()=>nativeResult('trailNotice',''));
+  await hint();assert.equal(await $('#overlay').isVisible(),false);
+  await page.evaluate(()=>{mockAndroid.visits.on=true;signalVisit();});
+  await hint();await text('#trailSetup',/正在记录/);await click('close');
+  await click('tab','mine');await click('postNew');await fill('postText','与朋友一起去看海');
+  await hint();assert.equal(await $('#postText').inputValue(),'与朋友一起去看海');
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.visits.log),[]);
+});
+regression('足迹 · 城市别名匹配行程，补写自动记忆后仍关联原行程',async({page,click,fill,text})=>{
+  await visitBridge(page);
+  await click('new');await fill('city','Shanghai');await fill('date',await daysAway(page,0));await click('saveTrip');
+  await page.evaluate(()=>{mockAndroid.visits.on=true;sampleVisit('上海',1);signalVisit();});
+  await text('.postCheckin',/翻看城市记忆/);
+  await click('postArrive');await click('postWrite');await fill('postText','沿江吹风。');await click('postCommit');
+  const [entry]=await journal(page);assert.equal(entry.city,'上海');
+  assert.equal(entry.automatic,true);assert.equal(entry.trip,await page.evaluate(()=>db.active));
+});
+regression('足迹 · 在设置里启动后立即更新，输入时异步到访不丢草稿，收起面板后自动点亮',async({page,$,click,text,fill})=>{
+  await visitBridge(page);
+  await click('tab','mine');await click('settings');await click('trailControl');await click('trailStart');
+  await page.evaluate(()=>{mockAndroid.visits.on=true;signalVisit();});
+  await text('[data-a=trailControl]',/已开启/);
+  await click('back');await click('trailOpen');await click('trailControl');
+  await page.evaluate(()=>{sampleVisit('南京',1);signalVisit();});
+  await text('#trailSetup',/正在记录/);await click('close');
+  await text('.trailIntro',/点亮了 1 座城市/);
+  await click('postNew');await fill('postCity','杭州');await fill('postText','只写给自己的信');
+  await page.evaluate(()=>{sampleVisit('苏州',2);signalVisit();});
+  assert.equal(await $('#postText').inputValue(),'只写给自己的信');
+  await click('postCommit');
+  assert.deepEqual((await journal(page)).map(x=>x.city).sort(),['南京','杭州','苏州'].sort());
+});
+regression('足迹 · 真实手势缩放、聚合选择，地图 → 城市 → 地图 → 邮册 → 我的依次返回',async({page,$,click,text})=>{
+  await visitBridge(page);
+  await page.evaluate(()=>{['南京','苏州','杭州','上海','大理'].forEach(sampleVisit);signalVisit();});
+  await click('tab','mine');await click('postAlbum');await click('trailOpen');
+  await text('.trailIntro',/点亮了 5/);
+  const cluster=$('.trailMark.packed').first();await cluster.tap();await text('#sheet',/座城市/);
+  await click('trailFocus');
+  await page.waitForFunction(()=>document.querySelectorAll('.trailMark').length>=3);
+  await click('trailZoom','0');await cluster.tap();await click('trailVisit','南京');
+  await text('.postCity h1',/南京/);
+  await click('back');await text('.trailList',/去过的城市/);
+  await click('back');await text('.postAlbum',/走过 5/);
+  await click('back');await text('.profile',/旅行足迹/);
+  await click('tab','explore');await click('trailOpen');await text('.trailIntro',/点亮了 5/);
+  await click('back');await text('.explorer',/收藏地图/);
+});
+regression('足迹 · 未知城市不猜位置，手动标注只保存粗略中心，不调用定位，移除标注后回到未标状态',async({page,$,click,fill,text})=>{
+  await click('tab','mine');await click('postNew');await fill('postCity','小镇甲乙丙');await click('postCommit');
+  await click('back');await click('trailOpen');await text('.trailList',/没有匹配/);
+  assert.equal(await $('.trailMark').count(),0);
+  await click('trailPlace');await page.waitForFunction(()=>document.querySelector('[data-a=trailSave]').disabled);
+  await fill('trailCity','苏州市姑苏区');await click('trailJump');
+  await click('trailSave');await text('.trailIntro',/点亮了 1 座/);
+  const first=(await journal(page))[0];assert.deepEqual(first.anchor,[1206,313]);
+  await $('.trailMark').tap();await text('.postCity h1',/小镇甲乙丙/);
+  await click('back');await click('trailPlace');
+  const map=await $('#trailPane').boundingBox();
+  await page.mouse.move(map.x+30,map.y+30);await page.mouse.down();
+  await page.mouse.move(map.x+85,map.y+30,{steps:8});await page.mouse.up();
+  await click('trailSave');assert.notDeepEqual((await journal(page))[0].anchor,first.anchor);
+  await click('trailPlace');await click('trailUnpin');await text('.trailList',/没有匹配/);
+  assert.equal('anchor' in (await journal(page))[0],false);
+  await fitsScreen(page);
+},{width:340,height:710});
+
+async function bookBridge(page){
+  await visitBridge(page);await pictureBridge(page);
+  await page.evaluate(()=>{
+    sampleVisit('南京',1);sampleVisit('苏州',2);signalVisit();
+    const [a,b]=db.passport;
+    a.text='第一句。'+'城边的长路和流水。'.repeat(166)+'日记末尾';
+    a.mood='想念';a.photos=['a'.repeat(32)];b.text='本次没有选择的城市';J.write(db);
+    const m=mockAndroid.book={};
+    Host.beginMemo=(title,count)=>{
+      Object.assign(m,{title,count,pages:[],texts:[],cancelled:0});
+      nativeResult('memoProgress','choose');
+      setTimeout(()=>nativeResult('memoProgress',m.abort?'cancel':'page|token|0'),10);
+    };
+    const draw=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(...args){
+      if(this.canvas.width===1240&&m.texts)m.texts.push(args[0]);
+      return draw.apply(this,args);
+    };
+    Host.memoPage=(token,n,bytes)=>{
+      m.pages.push([token,n,bytes.slice(0,4),bytes.length]);
+      if(!m.hold)setTimeout(()=>nativeResult('memoProgress',n+1===m.count?'done|token':'page|token|'+(n+1)),2);
+    };
+    Host.memoCancel=token=>{if(token==='token')m.cancelled++;};
+  });
+}
+regression('纪念册 · 单城真实渲染、长日记分页、照片和意图隔离；关闭文字和图片时不绘制或读取',async({page,$,click,text,fill})=>{
+  await bookBridge(page);await click('tab','mine');await click('trailOpen');
+  await click('postView','苏州');await click('memoCity');
+  assert.equal(await $('#memoScope').inputValue(),'苏州');
+  await fill('memoBy','写给路上的我们');await fill('memoTitle','我的第一本小书');await click('memoSave');
+  await text('#toast',/已保存 .* 页/);
+  const m=await page.evaluate(()=>mockAndroid.book);
+  assert.ok(m.count>=4);assert.equal(m.pages.length,m.count);
+  assert.ok(m.pages.every(([t,n,start,len],i)=>t==='token'&&n===i&&start==='/9j/'&&len>5000));
+  assert.match(m.texts.join(''),/日记末尾/);assert.match(m.texts.join(''),/写给路上的我们/);
+  assert.doesNotMatch(m.texts.join(''),/没有选择|南京/);
+  await click('memoCity');
+  let pics=0;page.on('request',r=>{if(r.url().includes('/memory/'))pics++;});
+  await $('#memoNotes').uncheck();await $('#memoPhotos').uncheck();await click('memoSave');
+  await text('#toast',/已保存 2 页/);
+  const n=await page.evaluate(()=>mockAndroid.book);
+  assert.doesNotMatch(n.texts.join(''),/第一句|日记末尾|想念|没有选择|张照片/);
+  assert.equal(pics,0);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.prompts),[]);
+});
+regression('纪念册 · 不创建文件也能翻页预览，退回保留选择；取消系统选址可再次保存这一份',async({page,$,click,text,fill})=>{
+  await bookBridge(page);await click('tab','mine');await click('trailOpen');await click('memoOpen');
+  await fill('memoTitle','三秋');await fill('memoBy','写给未来');await $('#memoScope').selectOption('苏州');
+  await $('#memoNotes').uncheck();await $('#memoPhotos').uncheck();
+  await click('memoProof');await text('#memoNumber',/封面.*共 2 页/);
+  assert.equal(await $('#memoPaper canvas').getAttribute('aria-label'),'三秋 · 封面');
+  assert.equal(await $('[data-a=memoTurn]').first().isDisabled(),true);
+  await fitsScreen(page);await click('memoTurn','1');await text('#memoNumber',/第 2 页/);
+  assert.match(await $('#memoPaper canvas').getAttribute('aria-label'),/苏州/);
+  const pos=await $('#memoPaper').boundingBox(),x=pos.x+30,y=pos.y+40;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+118,y+12,{steps:8});await page.mouse.up();
+  await text('#memoNumber',/封面/);
+  assert.equal(await page.evaluate(()=>mockAndroid.book.title),undefined);
+  await click('memoRevise');assert.equal(await $('#memoBy').inputValue(),'写给未来');
+  assert.equal(await $('#memoTitle').inputValue(),'三秋');assert.equal(await $('#memoScope').inputValue(),'苏州');
+  assert.equal(await $('#memoNotes').isChecked(),false);assert.equal(await $('#memoPhotos').isChecked(),false);
+  await click('memoProof');await text('#memoNumber',/封面/);await click('close');
+  await text('#memoForm',/足迹地图/);
+  await click('memoProof');await text('#memoNumber',/封面/);
+  await page.evaluate(()=>mockAndroid.book.abort=true);await click('memoSave');
+  await page.waitForFunction(()=>!document.querySelector('[data-a=memoSave]').disabled);
+  await text('#memoNumber',/封面/);await page.evaluate(()=>mockAndroid.book.abort=false);
+  await click('memoSave');await text('#toast',/已保存 2 页/);
+  assert.equal(await page.evaluate(()=>mockAndroid.book.pages.length),2);
+},{width:340,height:702});
+regression('纪念册 · 取消系统选址或中断生成时不会继续送页，全部城市支持分册',async({page,$,click,text})=>{
+  await bookBridge(page);await click('tab','mine');await click('trailOpen');await click('memoOpen');
+  await page.evaluate(()=>mockAndroid.book.abort=true);await click('memoSave');
+  await text('#memoForm',/足迹地图/);
+  await page.waitForFunction(()=>!document.querySelector('[data-a=memoSave]').disabled);
+  await page.evaluate(()=>{mockAndroid.book.abort=false;mockAndroid.book.hold=true;});
+  await click('memoSave');await text('#memoRunning',/正在生成/);
+  await click('close');assert.equal(await page.evaluate(()=>mockAndroid.book.cancelled),1);
+  await page.evaluate(()=>{
+    const today=J.dateAt();
+    db.passport=Array.from({length:121},(_,i)=>({id:'entry'+i,city:'记忆'+i,date:today,mood:'',text:'',photos:[]}));
+    J.write(db);render();
+  });
+  await click('memoOpen');await click('memoSave');await text('#memoChoose',/121 页/);
+  await page.evaluate(()=>mockAndroid.book.abort=true);await click('memoVolumeSave');
+  await page.waitForFunction(()=>!document.querySelector('[data-a=memoVolumeSave]').disabled);
+  await page.evaluate(()=>mockAndroid.book.abort=false);
+  await $('#memoVolume').selectOption('120');
+  await click('memoProof');await text('#title',/第 2 册/);await text('#memoNumber',/共 2 页/);
+  await click('memoRevise');assert.equal(await $('#memoVolume').inputValue(),'120');
+  await page.evaluate(()=>mockAndroid.book.hold=false);await click('memoVolumeSave');
+  await text('#toast',/已保存 2 页/);
+  assert.match(await page.evaluate(()=>mockAndroid.book.title),/第 2 册/);
+});

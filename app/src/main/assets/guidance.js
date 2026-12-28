@@ -224,7 +224,7 @@ const Guidance=(()=>{
       ${dest?`<small>${h(targetPoint.address||targetPoint.city)}</small>`:''}</div>
       ${step()}
       ${warn?`<p class="wayWarning" role="status">${h(warn)}</p>`:''}
-      ${phase==='arrived'&&targetPoint?.city?btn('postHere','我到了，盖一枚'+h(targetPoint.city)+'邮票','pin','primary full',targetPoint.city):''}
+      ${phase==='arrived'&&targetPoint?.city&&!Footprints.state().on?btn('postHere','我到了，盖一枚'+h(targetPoint.city)+'邮票','pin','primary full',targetPoint.city):''}
       ${found||running?`<div class="walkingMap">${picture()}</div>`:''}
       ${found?`<div class="wayAddress"><div class="between"><b>${label}</b><small>${h(area?.source||'高德坐标转换')} · ${fix.precise?'精度约 '+Math.max(1,fix.accuracy)+' 米':'大致位置'}</small></div>
         <p>${h(area?.address||'未能解析地址，地图显示本次定位')}</p>

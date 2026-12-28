@@ -31,6 +31,21 @@ const Regions=(()=>{
       if(!keyWords.has(name))index.push(row);
     }
   }
+  // Exact-only lookup for the entire stamp collection. Avoid a fuzzy, full scan
+  // for every custom label; ambiguous place names require a manual pin.
+  let places;
+  function townName(value){
+    if(!places){
+      prepare();places=new Map();
+      for(const r of index)for(const label of r.variants){
+        if(!label)continue;
+        const city=r.city||r.name;
+        if(!places.has(label))places.set(label,city);
+        else if(places.get(label)!==city)places.set(label,'');
+      }
+    }
+    return places.get(tidy(value))||'';
+  }
   function match(value,limit=5){
     prepare();const key=tidy(value).slice(0,160);
     if(!key)return [];
@@ -335,6 +350,6 @@ const Regions=(()=>{
     }
   }
   if(typeof document!=='undefined')bind();
-  return {match,exact,wrap,action,selected,mark,clear,dismiss,cityValue,checkTown,position,localArea};
+  return {match,exact,townName,wrap,action,selected,mark,clear,dismiss,cityValue,checkTown,position,localArea};
 })();
 if(typeof module!=='undefined')module.exports=Regions;

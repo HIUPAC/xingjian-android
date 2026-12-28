@@ -37,11 +37,19 @@ Java 断言需先构建应用填充 Gradle 缓存，在 Windows 下指定本机 
 ## 城市邮册的数据边界
 
 - `passport.js` 负责校验、城市分组、回忆与合并；`postbook.js` 管理视图、编辑草稿、照片回调、按键与返回栈；`postage.js` 用本机 Canvas 生成带齿孔、邮戳和日期的插画或照片邮票，保存时输出 1200 × 1392 的透明 PNG。
-- 旧 `xingjian-2` 备份不必迁移。可选的 `passport` 只保存用户确认的记忆，不读取订单、定位历史或剪贴板推断到访。JSON 不携带图像和本机文件引用。邮册与行程分开存放，移除关联行程不会抹去记忆。
+- 旧 `xingjian-2` 备份不必迁移。可选的 `passport` 兼容旧记忆；新增可选的 `automatic` 和 `anchor`（手选经纬度的十分之一度整数）。自动记录使用本次用户开启后的停留证据；已确认的接续交通只能否决到访，不能触发盖章。JSON 不携带图像和本机文件引用。邮册与行程分开存放，移除关联行程不会抹去记忆。
 - `PostPhotos.java` 负责应用私有的主图和缩略图，使用受限的本机 WebView 图片路由。选图和导入通过暂存任务隔离，确认写入后才保留被引用的图片。ZIP 只识别首项 `journeys.json` 及其明确引用的 `photos/<id>.jpg`；先验证大小、文件名和引用，逐张重新编码，再分配新的 ID。导入不会把归档文件名当作文件系统路径。
 - 测试入口为 `tests/passport.test.cjs` 和 `tests/ui.cjs` 的「邮册」「精简操作」用例。发布前另用隔离的安卓设备验证旧版本覆盖、系统文件选择器、图片保存、应用重启和 ZIP 恢复。
 
+## 6.2 足迹与纪念册
+
+- `VisitService` 只从前台明确开启，`VisitAtlas` 做离线归属与枢纽过滤，`VisitEvidence` 仅持有当前候选。`Passport.receive` 验证、去重、排除中转并匹配唯一行程，日记写入成功后才确认回执。`travelmap.js` 绘图与处理手势，`footprints.js` 管理界面，`souvenir.js` 与 `AlbumExport` / `AlbumPdf` 生成 PDF。
+- [离线数据、实现边界及重建步骤](footprints.md)。常规构建无需 Python 或自行下载地图。新增测试：`tests/footprints.test.cjs`、`tests/ui.cjs` 中的「足迹」「纪念册」、`VisitAtlasTest`、`VisitEvidenceTest`、`AlbumPdfTest`，均已接入上方回归命令。
+- 发布前使用隔离的 Android 设备：从上一版覆盖安装；拒绝权限时不能开始服务；测试枢纽、快速移动、普通停留、切后台、停止、回到前台以及重新打开不重复盖章；核验 PDF 在文件选择器取消、成功保存及重新打开。模拟器输入仅用于检查行为，不能证明真机在所有城市、省电模式或地下交通场景的准确率。
+
 ## 第三方说明
+
+- 离线足迹地图：Natural Earth、GeoNames、OurAirports、chinese-railway-gtfs 和 © OpenStreetMap contributors。[许可、来源和派生数据说明](footprints.md#数据来源与许可)。
 
 - [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs/layout) 的引入文件见 [vendor/LICENSE](../tools/glass/vendor/LICENSE)。React、UI SDK、图标等许可文本汇总于 [glass-notices.txt](../app/src/main/assets/glass-notices.txt)。
 - [Lucide](https://github.com/lucide-icons/lucide) 的图形由本地构建脚本按名称选取。保留原项目的许可及作者声明。

@@ -28,7 +28,10 @@ test('行笺的样式、矢量、路线和原生组件不含绿色主题值',()=
     for(const m of s.matchAll(/\brgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/gi)){
       if(shown(+m[1],+m[2],+m[3]))wrong.push([file,m[0]]);
     }
-    assert.doesNotMatch(s,/\b(?:green|teal|forestgreen|limegreen|seagreen|springgreen|chartreuse|lime|olivedrab|mediumseagreen|yellowgreen)\b/i);
+    // A GeoNames alias such as “Green Bay” is a place, not a CSS keyword.
+    // Exempt only that full quoted data value, not code, styles or any RGB literals.
+    const values=f===join(root,'assets','trailcities.js')?s.replaceAll('"Green Bay"','""'):s;
+    assert.doesNotMatch(values,/\b(?:green|teal|forestgreen|limegreen|seagreen|springgreen|chartreuse|lime|olivedrab|mediumseagreen|yellowgreen)\b/i);
   }
   assert.deepEqual(wrong,[]);
 });

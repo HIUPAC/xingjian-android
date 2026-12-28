@@ -44,7 +44,7 @@ function cleanDraft(){
   if(restoreJob)Host.releasePostPhotos?.(restoreJob);
   restoreJob='';restoreData=null;
 }
-function dismissSheet(){if(!Postbook.question())close();}
+function dismissSheet(){if(!Souvenir.intercept()&&!Postbook.question())close();}
 function close() {
   cleanDraft();
   Regions.dismiss();
@@ -54,6 +54,7 @@ function close() {
   $('overlay').hidden=true;$('sheet').innerHTML='';$('shell').removeAttribute('inert');
   document.body.classList.remove('modal');
   if(focused?.isConnected)focused.focus({preventScroll:true});
+  Footprints.resume();
 }
 function okBtn(a,label,arg=''){return btn(a,label,'','primary grow',arg);}
 function confirmBox(title,text,a,arg='',label='确认'){
@@ -281,6 +282,10 @@ function importFile(raw,job=''){
 
 window.nativeResult=(event,payload)=>{
   try{
+    if(event==='trailChanged')return Footprints.sync();
+    if(event==='trailNotice')return Footprints.notice();
+    if(event==='trailError')return Footprints.error(payload);
+    if(event==='memoProgress')return Souvenir.event(payload);
     if(event==='postPhotos')return Postbook.received(payload);
     if(event==='postArchive'){
       const split=payload.indexOf('|');
@@ -331,6 +336,8 @@ function handle(a,i,el){
   // Don't leave a success message covering the user's next view or its controls.
   if(!$('toast').hidden){clearTimeout(timer);$('toast').hidden=true;}
   if(el?.closest('#tripTools, #chatTools')&&a!=='close')close();
+  if(a.startsWith('trail'))return Footprints.action(a,i);
+  if(a.startsWith('memo'))return Souvenir.action(a,i);
   if(a.startsWith('post'))return Postbook.action(a,i);
   if(a.startsWith('loc')&&a!=='locate')return Regions.action(a,i,el);
   if(a.startsWith('mk'))return Market.action(a,i);
@@ -471,7 +478,7 @@ document.addEventListener('click',async e=>{
   if(e.target===$('overlay'))return dismissSheet();
   const b=e.target.closest('[data-a]');if(!b||b.hasAttribute('data-merge'))return;
   // 分享、语音和识图回调只写草稿，脚本触发的点击不能提交模型请求。
-  if(!e.isTrusted&&(/^(post|mk|way|face|locCheck|cb|portableYes)/.test(b.dataset.a)||['rideDidi','railApp','navHere','navLeg','navDrive','navigate','wkSite','ask','aiImport','send','wkAskOK','wkCalendarOK','wkCalendarFile','wkShareOK','wkSite','chgFetch','exportYes','advAsk','chgAsk','ordScan','ntSave','ntExact','ntGrant','ntChannel','fareGo','fareCheckout','fareScan'].includes(b.dataset.a)))return;
+  if(!e.isTrusted&&(/^(post|trail|memo|mk|way|face|locCheck|cb|portableYes)/.test(b.dataset.a)||['rideDidi','railApp','navHere','navLeg','navDrive','navigate','wkSite','ask','aiImport','send','wkAskOK','wkCalendarOK','wkCalendarFile','wkShareOK','wkSite','chgFetch','exportYes','advAsk','chgAsk','ordScan','ntSave','ntExact','ntGrant','ntChannel','fareGo','fareCheckout','fareScan'].includes(b.dataset.a)))return;
   try{await handle(b.dataset.a,b.dataset.i||'',b);}catch(err){toast(err.message||'操作失败，请检查填写内容。');}
 });
 document.addEventListener('input',e=>{
@@ -484,6 +491,7 @@ document.addEventListener('input',e=>{
 window.appBack=()=>{
   if(Regions.dismiss())return true;
   if(!$('overlay').hidden){dismissSheet();return true;}
+  if(tab==='trail'){Footprints.back();return true;}
   if(tab==='postAlbum'||tab==='postCity')return Postbook.back();
   if(tab==='market'){Market.back();return true;}
   if(tab==='guide'){Guidance.leave();return true;}
@@ -498,6 +506,7 @@ document.addEventListener('keydown',e=>{
   if($('areaPicker')){if(e.key==='Escape'){e.preventDefault();Regions.dismiss();}return;}
   Motion.key(e);
   if(e.key==='Escape')window.appBack();
+  if(e.key==='Enter'&&!e.isComposing&&e.target.id==='trailCity'){e.preventDefault();try{Footprints.action('trailJump');}catch(err){toast(err.message);}return;}
   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.id==='quickStop'){
     e.preventDefault();try{quickAdd();}catch(error){toast(error.message);}return;
   }

@@ -1,5 +1,6 @@
 'use strict';
-// A visit is an explicit journal entry, not a planned date, an order or a GPS inference.
+// Entries come from an explicit visit or an opted-in, qualified dwell receipt.
+// A planned date, ticket, one location sample or a route never creates an entry.
 // Grouping is derived, so revisits, edits and backdated memories keep one stamp per city.
 const Passport=(()=>{
   const moods=['雀跃','松弛','惊喜','感动','想念','疲惫','五味杂陈'];
@@ -12,6 +13,8 @@ const Passport=(()=>{
   }
   const photo=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
   const validId=id=>typeof id==='string'&&/^[\w-]{1,80}$/.test(id);
+  // Only a user-placed map centre, quantized to one tenth of a degree. No sensor fixes.
+  const pin=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&Math.abs(p[0])<=1800&&Math.abs(p[1])<=840;
   function validate(list){
     const unique=new Set(),pictures=new Set();
     const check=ok=>{if(!ok)throw Error('城市邮册格式有误，请检查记录或备份。');};
@@ -22,6 +25,8 @@ const Passport=(()=>{
       unique.add(e.id);
       check(dateOK(e.date)&&typeof e.text==='string'&&e.text.length<=2000&&(e.mood===''||moods.includes(e.mood)));
       check(Array.isArray(e.photos)&&e.photos.length<=9&&(e.trip===undefined||e.trip===''||validId(e.trip)));
+      check(e.automatic===undefined||typeof e.automatic==='boolean');
+      check(e.anchor===undefined||pin(e.anchor));
       check(e.mediaTag===undefined||validId(e.mediaTag));
       check(e.original===undefined||validId(e.original));
       for(const id of e.photos){check(photo(id)&&!pictures.has(id));pictures.add(id);}
@@ -40,6 +45,7 @@ const Passport=(()=>{
     }
     return Array.from(map.values(),g=>{
       g.items.sort((x,y)=>y.date.localeCompare(x.date));
+      g.anchor=g.items.find(e=>pin(e.anchor))?.anchor;
       g.first=g.items[g.items.length-1].date;
       g.last=g.items[0].date;
       g.dates=new Set(g.items.map(e=>e.date)).size;
@@ -57,7 +63,9 @@ const Passport=(()=>{
     return {item,label:since(item.date,today)+' 天前'};
   }
   function portable(list=[]){
-    return list.map(({id,city,date,mood,text,trip})=>({id,city,date,mood,text,trip:trip||'',photos:[]}));
+    return list.map(({id,city,date,mood,text,trip,automatic,anchor})=>({
+      id,city,date,mood,text,trip:trip||'',photos:[],...(automatic?{automatic:true}:{}),...(pin(anchor)?{anchor}:{}),
+    }));
   }
   function merge(to,source,remap,newId){
     const ids=new Map(to.map(e=>[e.id,e])),related=new Map();
@@ -72,6 +80,8 @@ const Passport=(()=>{
         ['city','date','text','mood'].every(k=>x[k]===e[k]));
       // ZIP import remaps file IDs. A stable, opaque tag distinguishes a replacement
       // of one photo by another from importing the same photo set again.
+      // Text and photo imports of the same trip can arrive in either order.
+      if(pin(e.anchor))for(const x of matches)if(!x.anchor)x.anchor=e.anchor.slice();
       if(matches.some(x=>!e.photos.length||(x.mediaTag===e.mediaTag&&x.photos.length===e.photos.length)))continue;
       const empty=matches.find(x=>!x.photos.length);
       if(empty&&e.photos.length){
@@ -87,6 +97,66 @@ const Passport=(()=>{
     }
     to.unshift(...adds);validate(to);
   }
-  return {key,city,photo,validate,groups,recall,portable,merge,since,dateOK,moods};
+  // An order is never proof of a visit. A short, confirmed, onward connection can
+  // only veto an otherwise eligible stop (e.g. a shuttle between different terminals).
+  function connection(trips,cityName,date,canonical=key){
+    const label=key(cityName);
+    const direct=name=>key(name).replace(/(?:高铁|火车)?站$|航站楼$|[tＴ]\d+$/iu,'');
+    const here=name=>{
+      const k=direct(name);
+      if(!k)return false;
+      if(k===label)return true;
+      if(/[\u3400-\u9fff]/.test(label)&&k.startsWith(label)&&
+        /^(?:市)?(?:[\u3400-\u9fff]{0,8}(?:机场|港|车站)|东|西|南|北|东北|西北|东南|西南|虹桥|朝阳|城|高铁)?$/.test(k.slice(label.length)))return true;
+      // A shared Latin city name or alias can also match exactly, not by substring.
+      return /^[a-z .'-]+$/i.test(k)&&canonical(k)===canonical(label);
+    };
+    const mins=(d,time)=>dateOK(d)&&/^\d\d:\d\d$/.test(time)?
+      Date.parse(d+'T'+time+':00Z')/60000:NaN;
+    const start=mins(date,'00:00'),end=start+1440;
+    const routes=[],valid=o=>o.status==='confirmed'||o.status==='used';
+    for(const t of trips||[]){
+      if(t.trash||!t.orders?.length)continue;
+      const incoming=[],outgoing=[];
+      for(const o of t.orders){
+        if(!valid(o))continue;
+        if(o.kind==='stay'||o.kind==='ticket'){
+          if(o.date<=date&&(o.endDate||o.date)>=date&&here(o.city||t.city))return false;
+          continue;
+        }
+        if(!['train','flight','ride'].includes(o.kind)||!o.from||!o.to)continue;
+        const a=mins(o.endDate||o.date,o.endTime),b=mins(o.date,o.time);
+        if(a>=start-360&&a<end&&here(o.to)&&!here(o.from))incoming.push([a,direct(o.from)]);
+        if(b>=start&&b<end+360&&here(o.from)&&!here(o.to))outgoing.push([b,direct(o.to)]);
+      }
+      if(incoming.length&&outgoing.length)routes.push([incoming,outgoing]);
+    }
+    // Don't suppress a same-day trip out and back, or combine unrelated trips.
+    return routes.some(([arr,dep])=>arr.some(([a,from])=>dep.some(([b,to])=>
+      b>a&&b-a<=360&&from&&to&&from!==to&&
+      !(/^[\u3400-\u9fff]{2}/.test(from)&&from.slice(0,2)===to.slice(0,2)))));
+  }
+  function receive(db,queue,today,canonical=key){
+    // Stage, don't mutate an existing journal until the full batch validates.
+    const entries=(db.passport||[]).slice(),done=[],added=[],skipped=[];
+    const seen=new Set(entries.map(e=>canonical(e.city)));
+    const used=new Set(entries.map(e=>e.id));
+    for(const item of Array.isArray(queue)?queue.slice(0,128):[]){
+      if(!item||typeof item.id!=='string'||!/^auto_[a-f0-9]{32}$/.test(item.id)||
+         !dateOK(item.date)||item.date>today||typeof item.city!=='string'||!key(item.city)||
+         item.city.length>32||/[\u0000-\u001f\u007f]/.test(item.city))continue;
+      const k=canonical(item.city);
+      if(used.has(item.id)||seen.has(k)){done.push(item.id);continue;}
+      if(connection(db.trips,item.city,item.date,canonical)){skipped.push(item.city);done.push(item.id);continue;}
+      if(entries.length>=3000)continue;
+      const candidates=(db.trips||[]).filter(t=>!t.trash&&canonical(t.city)===k&&t.date<=item.date&&since(t.date,item.date)<t.days.length);
+      const record={id:item.id,city:city(item.city),date:item.date,mood:'',text:'',photos:[],automatic:true,
+        trip:candidates.length===1?candidates[0].uid:''};
+      entries.unshift(record);added.push(record);done.push(item.id);used.add(item.id);seen.add(k);
+    }
+    if(added.length)validate(entries);
+    return {entries,added,done,skipped};
+  }
+  return {key,city,photo,validate,groups,recall,portable,merge,since,dateOK,moods,receive,pin,connection};
 })();
 if(typeof module!=='undefined')module.exports=Passport;
