@@ -96,6 +96,10 @@ function regression(name, body, {configured = false, width = 390, height = 844} 
       await useLocalWebView(page, msg=>errors.push(msg));
       const $ = selector => page.locator(selector);
       async function click(a, i) {
+        if (['mkQuery','mkWeb','mkJoint','mkMix'].includes(a)) {
+          const channels = $('#main .otherChannels:not([open]) > summary');
+          if (await channels.isVisible()) await channels.tap();
+        }
         const scope = await $('#overlay').isVisible() ? '#sheet ' : '#shell ';
         const target = $(scope + '[data-a="' + a + '"]' +
           (i === undefined ? '' : '[data-i="' + i + '"]') + ':visible').first();
@@ -162,7 +166,9 @@ regression('搜索选点、路线、地图请求与高德导航桥',async({page,
     await click('add');await fill('query','地点'+j);await click('lookup');
     assert.equal(await page.evaluate(()=>mockAndroid.rpc.op),'search');
     await send({places:[{id:'id'+j,name:'地点'+j,city:'北京',lat:39+j,lng:116,address:'测试地址'}]});
-    await click('choose');await click('acceptSpot');
+    await click('choose');
+    await text('.planCard',new RegExp('地点'+j));
+    assert.equal(await page.locator('#overlay').isVisible(),false);
   }
   await click('routing');await click('routeMode','driving');await click('legInfo',0);
   assert.equal(await page.evaluate(()=>mockAndroid.rpc.mode),'driving');
@@ -191,7 +197,7 @@ regression('MiMo 多轮对话直接发送，创建旅行计划仍需用户确认
   await text('.answer',/地名二/);await click('createSuggestion');await text('#sheet',/另存为/);
   assert.equal(await page.evaluate(()=>JSON.parse(Host.load()).trips.length),0);
   await click('applySuggestion');
-  await text('.coverTitle',/京城/);await click('ai');await text('.answer',/行程建议/);await click('suggest');
+  await text('.coverTitle',/京城/);await click('tripTools');await click('ai');await text('.answer',/行程建议/);await click('suggest');
   assert.equal(await page.evaluate(()=>mockAndroid.prompts.length),1);
   await click('ask');
   assert.equal(await page.evaluate(()=>mockAndroid.prompts.length),2);
@@ -259,7 +265,7 @@ regression('快捷提问、语音和照片翻译仅填入输入框，用户点�
   assert.doesNotMatch(prompts[0],/语音草稿|14:00/);
 },{configured:true,width:320,height:480});
 regression('无密钥与保存冲突时保护原记录',async({page,click,fill,text,openTrip})=>{
-  await openTrip('杭州','周末');await click('ai');await fill('question','推荐去哪里');await click('ask');
+  await openTrip('杭州','周末');await click('tripTools');await click('ai');await fill('question','推荐去哪里');await click('ask');
   assert.equal(await page.evaluate(()=>mockAndroid.settingsOpened),1);await click('back');
   await page.evaluate(()=>localStorage.setItem('mock-journeys',JSON.stringify({...JSON.parse(Host.load()),rev:60})));
   await click('moreDay');await text('#toast',/无法写入/);assert.equal(await page.evaluate(()=>trip().days.length),1);
@@ -296,12 +302,12 @@ regression('周末出游 · 从本机识别到比较、建行程、日历、分�
   const t=(await read()).trips[0];
   assert.equal(t.budget,40000);assert.equal(t.members.length,2);assert.equal(t.expenses.length,0);
   assert.equal(t.days[0].draft.stops[0].name,'玄武湖公园');
-  await click('wkCalendar');assert.equal(await page.evaluate(()=>mockAndroid.calendar),undefined);
+  await click('tripTools');await click('wkCalendar');assert.equal(await page.evaluate(()=>mockAndroid.calendar),undefined);
   await fill('wkDescription','只写这一句');await click('wkCalendarOK');
   const data=await page.evaluate(()=>mockAndroid.calendar);assert.equal(data[1],t.date);assert.equal(data[4],'只写这一句');
   assert.equal(await page.evaluate(()=>mockAndroid.ics),undefined);await click('wkCalendarFile');
   assert.deepEqual(await page.evaluate(()=>mockAndroid.ics),data);
-  await click('close');await click('ldMoney');await click('ldExpense');
+  await click('close');await click('tripTools');await click('ldMoney');await click('ldExpense');
   await fill('ldName','午餐');await fill('ldAmount','50.01');await $('#ldPayer').selectOption({index:1});
   await click('ldSaveExpense');await text('#main',/25\.00/);
   await click('ldOrders');await click('ldOrder');await fill('ldName','周末出发');await click('ldSaveOrder');
@@ -328,11 +334,11 @@ regression('临时变更 · 先预览、改草稿、单独确认分享和撤销'
   const start=()=>page.evaluate(()=>JSON.parse(Host.load()).trips[0].days[0].draft.start);
   await click('wkOpen');await click('wkOption');await fill('wkCity','南京');await fill('wkList','南京博物院');
   await click('wkSaveOption');await click('wkCompare');await click('wkReview',0);await click('wkCommit');
-  await click('chgOpen');await fill('chgDelay','45');await click('chgAnalyze');await click('chgReview',0);
+  await click('tripTools');await click('chgOpen');await fill('chgDelay','45');await click('chgAnalyze');await click('chgReview',0);
   assert.equal(await start(),'09:00');await click('chgApply');await text('#sheet',/草稿已更新/);
   assert.equal(await start(),'09:45');await click('chgShare');assert.equal(await page.evaluate(()=>mockAndroid.shared),undefined);
   await fill('wkShared','晚点集合');await click('wkShareOK');assert.equal(await page.evaluate(()=>mockAndroid.shared),'晚点集合');
-  await click('close');await click('chgOpen');await click('chgUndoAsk');await click('chgUndo');assert.equal(await start(),'09:00');
+  await click('close');await click('tripTools');await click('chgOpen');await click('chgUndoAsk');await click('chgUndo');assert.equal(await start(),'09:00');
 });
 
 regression('未填写城市的聊天可选地点，排除否定地点，原文不写入周末备份',async({page,$,click,fill,text})=>{
@@ -401,7 +407,7 @@ regression('首次无行程，通过订单文字新建，拒绝重复，提醒�
   await text('#sheet',/可使用精确闹钟/);assert.equal(await $('#nt_depart').isChecked(),true);
   assert.equal(await $('#nt_booking').isChecked(),true);
   await click('ntSave');assert.equal(await page.evaluate(()=>mockAndroid.notices.leave),60);
-  await click('inbox');await text('#main',/出发.*预约/);
+  await click('tab','plan');await click('inbox');await text('#main',/出发.*预约/);
   await page.evaluate(e=>nativeResult('openReminder',JSON.stringify(e)),{trip:uid,date:'2027-04-17',type:'depart',order:id});
   assert.equal(await $('#ldName').inputValue(),'MU5200');await click('close');
   assert.equal(await page.evaluate(()=>trip().orders.length),1);
@@ -473,7 +479,7 @@ regression('周末候选可核对截图报价、分项相加，保存前不改�
   assert.doesNotMatch(await page.evaluate(()=>Host.load()),/某某|私密|二等座/);
 },{width:320,height:650});
 regression('查价页关闭时丢弃延迟返回的报价，不送到攻略和对话',async({page,click,text,$})=>{
-  await click('fareMenu');await click('fareScan');
+  await click('tab','orders');await click('fareMenu');await click('fareScan');
   await page.evaluate(()=>nativeResult('priceText','酒店\n保密ABC\n大床房 ¥222/晚'));
   await text('#priceResults',/大床房.*222\.00\/晚/);assert.doesNotMatch(await $('#sheet').innerText(),/保密/);
   await click('fareScan');await click('close');
@@ -762,7 +768,7 @@ regression('途牛授权：仅手机主动连接，分服务使用授权，页�
   assert.deepEqual(await page.evaluate(()=>mockAndroid.connection),{step:'login',service:'flight'});
   assert.equal(await rpcOf(page),undefined);
   assert.equal(await page.evaluate(()=>mockAndroid.checkout),undefined);
-  await click('back');await click('tab','mine');await click('rideDidi');
+  await click('back');await click('tab','mine');await page.locator('#rideOptions > summary').tap();await click('rideDidi');
   assert.equal(await page.evaluate(()=>mockAndroid.site),'didi');
   await click('railApp');assert.equal(await page.evaluate(()=>mockAndroid.site),'rail');
   assert.equal(await page.evaluate(()=>mockAndroid.locating),undefined);
@@ -770,7 +776,7 @@ regression('途牛授权：仅手机主动连接，分服务使用授权，页�
 regression('查车票：站点、席别、余量、全员预算、所选差额、12306 与渠道跳转，禁止自动下单',async({page,$,click,fill,text})=>{
   await page.evaluate(()=>mockAndroid.connected=true);
   await click('mkOpen','rail');
-  await fill('mkFrom','甲城');await fill('mkTo','乙城');await fill('mkAdults','2');await fill('mkLimit','200');
+  await fill('mkFrom','甲城');await fill('mkTo','乙城');await fill('mkAdults','2');await page.locator('.mkAi > summary').tap();await fill('mkLimit','200');
   await click('mkQuery');const first=await rpcOf(page);assert.equal(first.kind,'rail');assert.equal(first.adults,2);
   await supplier(page,railFixture(first.start));
   await text('.mkRec',/¥111/);
@@ -829,7 +835,7 @@ regression('航班报价：舱位与退改、缺税不参与、重查与迟到�
 regression('组合比价：真实接口条件、去标识化 MiMo 选择、不同往返方案与预算对比',async({page,$,click,fill,text})=>{
   await page.evaluate(()=>mockAndroid.connected=true);await click('mkOpen','bundle');
   await fill('mkFrom','甲城');await fill('mkTo','乙城');await fill('mkAdults','2');
-  await fill('mkLimit','600');await $('#mkAi').check();await click('mkQuery');
+  await page.locator('.mkAi > summary').tap();await fill('mkLimit','600');await $('#mkAi').check();await click('mkQuery');
   const price=totalAmount=>({currency:'CNY',totalAmount});
   const result=(resources,total)=>({success:true,data:{resources,priceInfo:{...price(total),scope:'SELECTED_RESOURCES',verificationStatus:'ESTIMATED'}}});
   const a=await rpcOf(page);assert.equal(a.route,'rail');
@@ -1351,3 +1357,187 @@ regression('账单识别：自定义模板保留分类与字段名，不复制�
   assert.doesNotMatch(JSON.stringify(cash.billTemplates),/周日|二天/);
 },{width:330,height:712});
 
+// 城市邮册只在真实按键路径下使用 Android 文件桥。这里的示例照片只存在于测试路由。
+const journal=page=>page.evaluate(()=>JSON.parse(Host.load()).passport||[]);
+const daysAway=(page,n)=>page.evaluate(n=>J.dateAt(J.dateAt(),n),n);
+const fitsScreen=async(page)=>assert.ok(await page.evaluate(()=>{
+  const root=document.documentElement,modal=document.querySelector('#sheet .scroll');
+  return root.scrollWidth<=innerWidth+1&&(!modal||modal.scrollWidth<=modal.clientWidth+1);
+}));
+async function pictureBridge(page){
+  const path=require('node:path');
+  await page.route('**/memory/*',route=>route.fulfill({
+    path:path.resolve(__dirname,'../app/src/main/assets/',route.request().url().includes('aaaaa')?'coast.png':'camp.png')
+  }));
+  await page.evaluate(()=>{
+    Host.pickPostPhotos=(job,count)=>mockAndroid.photoPick={job,count};
+    Host.releasePostPhotos=job=>(mockAndroid.released||=[]).push(job);
+    Host.savePostcard=png=>mockAndroid.png=png;
+    Host.exportPortable=()=>mockAndroid.portable=true;
+    window.photosReady=keys=>nativeResult('postPhotos',mockAndroid.photoPick.job+'|ok|'+keys.join(','));
+  });
+}
+regression('邮册 · 旧库不虚构足迹，计划不盖章；行程当天一键到访、写记忆、重新进入只收一枚',async({page,$,click,fill,text})=>{
+  assert.deepEqual(await journal(page),[]);
+  await click('new');await fill('city','南京');await fill('date',await daysAway(page,2));await click('saveTrip');
+  assert.equal(await $('[data-a=postArrive]').count(),0);
+  await click('rename');await fill('date',await daysAway(page,0));await click('saveTrip');
+  assert.deepEqual(await journal(page),[]);
+  await page.evaluate(()=>document.querySelector('[data-a=postArrive]').click());
+  assert.deepEqual(await journal(page),[]);
+  await click('postArrive');await text('.postCity h1',/^南京$/);
+  let entries=await journal(page);
+  assert.equal(entries.length,1);
+  assert.equal(entries[0].trip,await page.evaluate(()=>db.active));
+  await click('postWrite');await fill('postText','第一次看见城门。');await click('postMood','感动');await click('postCommit');
+  entries=await journal(page);assert.equal(entries.length,1);assert.equal(entries[0].mood,'感动');
+  await text('.postEntry',/第一次看见/);
+  await click('back');await text('.coverTitle',/南京/);
+  await click('back');await click('postArrive');assert.equal((await journal(page)).length,1);
+  await page.reload();await click('tab','mine');await click('postView');await text('.postEntry',/第一次看见/);
+  assert.deepEqual(await page.evaluate(()=>[mockAndroid.prompts,mockAndroid.calls,!!mockAndroid.locating]),[[],undefined,false]);
+  await fitsScreen(page);
+},{width:320,height:608});
+
+regression('邮册 · 小屏补记、日期、未保存退出保护、同城合并、照片以外的信息不会执行或发给 AI',async({page,$,click,fill,text})=>{
+  await click('tab','mine');await click('postNew');await fitsScreen(page);
+  await click('postCommit');await text('#toast',/城市/);
+  await fill('postCity','南京市');
+  await fill('postDate',await daysAway(page,1));await click('postCommit');await text('#toast',/不能晚于今天/);
+  assert.equal((await journal(page)).length,0);
+  await fill('postDate','2024-02-29');await fill('postText','<b>古城</b> 私人一瞬');await click('postMood','惊喜');
+  await page.evaluate(()=>appBack());await text('#postExit',/放弃/);await click('postKeep');
+  assert.ok(await $('#postSubmit').isVisible());assert.equal(await $('#postText').inputValue(),'<b>古城</b> 私人一瞬');
+  await click('postCommit');await text('.postCity h1',/^南京$/);
+  assert.equal(await $('.postEntry p b').count(),0);await text('.postEntry p',/<b>古城/);
+  await click('postWrite');assert.equal(await $('#postDate').inputValue(),'2024-02-29');
+  await fill('postText','不要保存');await click('close');await click('postDiscard');
+  assert.equal((await journal(page)).length,1);await click('back');
+  await click('postNew');await fill('postCity','南京');await fill('postText','又回来了');await click('postCommit');
+  await text('.postCity',/2 条记忆/);assert.equal(await $('.postEntry').count(),2);
+  await click('back');await text('.postShelf',/1 座城市/);await text('.postRecall',/私人一瞬/);
+  await click('postRecall');await text('.postCity',/古城/);await fitsScreen(page);
+  await click('back');await click('postAlbum');await click('postView');await click('back');await text('.postAlbum h1',/1 座城市/);
+  await click('back');await click('ai');await fill('question','如何安排行程？');await click('ask');
+  const prompts=await page.evaluate(()=>mockAndroid.prompts);
+  assert.equal(prompts.length,1);assert.doesNotMatch(prompts[0],/古城|私人一瞬|又回来了/);
+},{configured:true,width:320,height:590});
+
+regression('邮册 · 选择照片、移除、换票面、导出 PNG、备份和安全删除',async({page,$,click,fill,text})=>{
+  await pictureBridge(page);
+  const a='a'.repeat(32),b='b'.repeat(32);
+  await click('tab','mine');await click('postNew');await fill('postCity','苏州');await click('postPick');
+  assert.equal(await page.evaluate(()=>mockAndroid.photoPick.count),9);
+  await page.evaluate(()=>nativeResult('postPhotos',mockAndroid.photoPick.job+'|reading'));
+  assert.equal(await $('[data-a=postCommit]').isDisabled(),true);
+  await page.evaluate(([a,b])=>photosReady([a,b,'../bad',a]),[a,b]);
+  assert.equal(await $('#postPictures img').count(),2);await fitsScreen(page);
+  await click('postCommit');await text('.postRule',/2 张照片/);
+  await page.waitForSelector('.postHero canvas[data-ready="1"]');
+  const first=await page.evaluate(()=>document.querySelector('.postHero canvas').toDataURL().slice(-2048));
+  await click('postSee');await click('postNext');await click('postCover');
+  await page.waitForSelector('.postHero canvas[data-ready="1"]');
+  assert.equal((await journal(page))[0].cover,b);
+  assert.notEqual(await page.evaluate(()=>document.querySelector('.postHero canvas').toDataURL().slice(-2048)),first);
+  await click('postDownload');
+  const bytes=Buffer.from(await page.evaluate(()=>mockAndroid.png),'base64');
+  assert.equal(bytes.subarray(1,4).toString(),'PNG');
+  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[1200,1392]);
+  await click('postSee');await click('postNext');await click('postUncover');
+  assert.ok((await journal(page))[0].illustrated);
+  await click('postEdit');await click('postDrop',1);await click('postCommit');
+  assert.deepEqual((await journal(page))[0].photos,[a]);
+  await click('back');await click('settings');await click('export');await text('#sheet',/1 张照片/);await click('exportYes');
+  const raw=await page.evaluate(()=>mockAndroid.exported);
+  assert.doesNotMatch(raw,/a{32}|b{32}|mediaTag|illustrated/);
+  await click('export');await click('portableYes');assert.ok(await page.evaluate(()=>mockAndroid.portable));
+  await click('back');await click('postView');await click('postEdit');await click('postDelete');await text('#postExit',/最后一条/);
+  await click('postErase');await text('.postInvite',/第一枚/);assert.deepEqual(await journal(page),[]);
+  assert.equal(await page.evaluate(()=>mockAndroid.shared||mockAndroid.prompts.length),0);
+},{width:360,height:752});
+
+regression('邮册 · 取消选图回调不串页；旧 JSON 只能补文字，ZIP 预览确认前不会写入',async({page,click,fill,text})=>{
+  await pictureBridge(page);
+  await click('tab','mine');await click('postNew');await fill('postCity','杭州');await click('postPick');
+  const job=await page.evaluate(()=>mockAndroid.photoPick.job);
+  await click('close');await click('postDiscard');await click('postNew');
+  await page.evaluate(()=>photosReady(['a'.repeat(32)]));
+  assert.ok(await page.evaluate(job=>mockAndroid.released.includes(job),job));
+  assert.equal(await page.locator('#postPictures img').count(),0);
+  await click('close');await click('settings');
+  const raw=await page.evaluate(()=>{
+    const file=J.initial();file.passport=[{id:'restore',city:'杭州',date:'2020-01-01',mood:'',text:'断桥',trip:'',photos:['a'.repeat(32)]}];
+    return JSON.stringify(file);
+  });
+  await page.evaluate(raw=>nativeResult('import',raw),raw);await text('#sheet',/0 张照片/);await click('mergeBackup');
+  assert.deepEqual((await journal(page))[0].photos,[]);
+  const restore=()=>page.evaluate(raw=>nativeResult('postArchive','e'.repeat(32)+'|'+raw),raw);
+  await restore();await text('#sheet',/1 张照片/);assert.deepEqual((await journal(page))[0].photos,[]);
+  await click('close');assert.ok(await page.evaluate(()=>mockAndroid.released.includes('e'.repeat(32))));
+  await restore();await click('mergeBackup');
+  assert.deepEqual((await journal(page))[0].photos,['a'.repeat(32)]);
+  await restore();await click('mergeBackup');assert.equal((await journal(page)).length,1);
+  assert.equal(await page.evaluate(()=>mockAndroid.rejectedWrites),0);
+});
+
+regression('邮册 · 过往行程先确认日期；变更行程或进入回收站不丢失记忆，查询按城市和正文筛选',async({page,$,click,fill,text})=>{
+  await click('new');await fill('city','西安');await fill('date','2024-03-20');await click('saveTrip');
+  await click('postArrive');assert.equal(await $('#postDate').inputValue(),'2024-03-20');
+  assert.equal((await journal(page)).length,0);await click('postCommit');
+  await click('back');await click('back');
+  await page.evaluate(()=>act(()=>{
+    db.trips[0].trash=true;db.active='';db.day=0;
+    for(const [n,city] of ['南京','成都','上海','武汉','长沙'].entries()){
+      db.passport.push({id:J.uid(),date:'2023-05-01',city,text:n?'':'玄武湖',mood:'',photos:[],trip:''});
+    }
+  }));
+  await click('tab','mine');await click('postAlbum');await text('.postAlbum',/6 座城市/);
+  await fill('postFilter','玄武湖');assert.equal(await $('.postTile').count(),1);await text('.postTile',/南京/);
+  await fill('postFilter','西安市');await click('postView');await text('.postCity h1',/^西安$/);
+  assert.equal(await $('.postRelated').count(),0);
+  await click('postWrite');await fill('postText','原地保留');await page.evaluate(()=>{Host.store=()=>false;});
+  await click('postCommit');await text('#toast',/无法写入/);
+  assert.equal(await $('#postText').inputValue(),'原地保留');assert.equal((await journal(page))[0].text,'');
+  await fitsScreen(page);
+});
+
+regression('精简操作 · 一步添加并可调整排序，默认隐藏排序键与次要工具，重开直接定位今天',async({page,$,click,fill,text})=>{
+  await click('new');await fill('city','南京');await fill('date',await daysAway(page,-1));await fill('count','3');await click('saveTrip');
+  await click('back');await click('switch');assert.equal(await page.evaluate(()=>db.day),1);
+  await fill('quickStop','紫金山');await $('#quickStop').press('Enter');
+  await fill('quickStop','玄武湖');await click('quickAdd');
+  await text('.dayStops',/玄武湖/);assert.equal(await $('.dayStops [data-a=up]').count(),0);
+  await fill('quickStop','玄武湖');await click('quickAdd');await text('#toast',/已经有/);
+  assert.equal(await $('.dayStops .candidate').count(),2);
+  await click('reorder');await click('up',1);assert.match(await $('.dayStops .candidate').first().innerText(),/玄武湖/);
+  await click('reorder');assert.equal(await $('.dayStops [data-a=down]').count(),0);
+  await fill('quickStop','紫金山、夫子庙 → 老门东、老门东');await click('quickAdd');
+  assert.equal(await $('.dayStops .candidate').count(),4);
+  assert.deepEqual(await page.evaluate(()=>draft().stops.map(s=>s.name)),['玄武湖','紫金山','夫子庙','老门东']);
+  await fill('quickStop','一、二、三、四、五、六、七、八、九');await click('quickAdd');
+  await text('#toast',/最多加 8/);assert.equal(await $('.dayStops .candidate').count(),4);
+  assert.equal(await $('[data-a=wkCalendar]').count(),0);await click('tripTools');await text('#sheet',/添加到日历/);
+  await click('close');await fitsScreen(page);
+  assert.equal(await page.evaluate(()=>mockAndroid.calls),undefined);
+},{width:320,height:600});
+
+regression('邮册 · 步行结束不自动留下足迹，点击到访才记城市，不保留目的地、地址和经纬度',async({page,$,click,text})=>{
+  await page.evaluate(()=>{mockAndroid.enabled=true;});
+  await click('tab','explore');
+  await page.evaluate(()=>inspect({source:'amap',name:'私密目的地',id:'test',city:'杭州市',lng:120.1708,lat:30.2608}));
+  await click('wayTo');await click('wayStart');
+  const send=pos=>page.evaluate(p=>nativeResult('wayLocation',JSON.stringify({
+    id:mockAndroid.locating.id,precise:true,lng:p[0],lat:p[1],accuracy:10,area:{address:'私密路名',source:'高德 MCP'}
+  })),pos);
+  await send([120.1701,30.2601]);
+  await page.evaluate(()=>nativeResult('response',JSON.stringify({id:mockAndroid.rpc.id,data:{
+    path:[[120.1701,30.2601],[120.1701,30.2608],[120.1708,30.2608]],
+    turns:[{end:1,instruction:'直行'},{end:2,instruction:'转弯'}],distance:145,duration:120}})));
+  await text('.liveTurn',/直行/);assert.equal(await $('[data-a=postHere]').count(),0);
+  await send([120.1708,30.2608]);await text('[data-a=postHere]',/杭州/);
+  assert.deepEqual(await journal(page),[]);await click('postHere');
+  await text('.postCity h1',/^杭州$/);
+  assert.equal((await journal(page)).length,1);
+  assert.doesNotMatch(await page.evaluate(()=>Host.load()),/私密|120\.17|30\.26/);
+  await click('back');await text('.explorer',/杭州|地图|搜索|收藏|城市|地点/);
+});

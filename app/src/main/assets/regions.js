@@ -64,7 +64,7 @@ const Regions=(()=>{
   }
   const fullAddress=id=>['address','lookupStreet','ldFrom','ldTo'].includes(id)||/^oc\d+_(?:from|to)$/.test(id);
   const cityOnly=id=>!fullAddress(id)&&!['region','newRegion'].includes(id);
-  const supported=new Set(['city','originCity','address','importCity','wkCity','wkOrigin','region','newRegion',
+  const supported=new Set(['city','postCity','originCity','address','importCity','wkCity','wkOrigin','region','newRegion',
     'mkFrom','mkTo','mkOther','ldFrom','ldTo','fareFrom','fareTo','entryFrom','entryTo','bookingTown','lookupStreet']);
   const enabled=id=>supported.has(id)||/^oc\d+_(?:from|to|city)$/.test(id);
   const picked=new WeakMap();let picker,control,remote=[],local=[],nonce=0,positionId=0,positionTimer;

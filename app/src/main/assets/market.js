@@ -186,8 +186,8 @@ const Market=(()=>{
       ${q.kind==='ticket'?'<details class="mkTuning"><summary>城市英文名或拼音（选填）</summary>'+input('mkCityEn','英文城市名',q.cityEnglish||'',50)+'</details><p class="hint">只计入所选日期可订的具体票种。</p>'+btn('mkKind','含住宿一起比','layers','tint mini','bundle'):''}
         ${q.kind==='hotel'?'<p class="hint">输入酒店全名可直接核对房型；有同名门店时，先按地址选择。</p>':''}
       </section>
-      ${`<details class="panel mkAi" ${q.budgetLimit||q.useAI||q.fromWeekend||connected()||Host.configured()?'open':''}>
-        <summary>${icon('scale',17)}<span>预算与智能比较</span>${icon('down',17)}</summary>
+      ${`<details class="panel mkAi" ${q.budgetLimit||q.useAI||q.fromWeekend?'open':''}>
+        <summary>${icon('scale',17)}<span>预算与 AI 比较</span>${icon('down',17)}</summary>
         <div class="pair">${field('mkLimit','总预算（元，可选）',q.budgetLimit,'text','inputmode="decimal" maxlength="12"')}
         ${select('mkPref','比较偏好',['均衡','省钱','省时','舒适'].map(x=>[x,x]),q.preference)}</div>
         ${q.fromWeekend?'<small>初始总预算采用同行人中最低的已填上限 × 同行人数，可直接修改。</small>':''}
@@ -205,8 +205,8 @@ const Market=(()=>{
           <small>用已连接的途牛和免登录渠道分开查价。酒店、景区请填全名。只计相同日期、人数和规格的报价。</small>
           <details class="sources"><summary>查价渠道与计价说明</summary><p>手机将查询条件发给同程、Kiwi.com、Brek、JTR 及已连接的途牛。美元房价按欧洲央行参考汇率估算。分项组合不自动合并为平台订单。</p></details>
         </div>`:''}
-        <section class="otherChannels panel">
-          <h3>${q.roomRef?'限定房型':'按渠道查询'}</h3>
+        <details class="otherChannels panel" ${q.roomRef?'open':''}>
+          <summary>${q.roomRef?'限定房型':'指定平台查价'}${packageMode&&queries>1?' · 途牛 '+queries+' 次':''} ${icon('down',16)}</summary>
           <div class="channelGrid">
           ${btn('mkQuery',connected()?(packageMode&&queries>1?'途牛 · '+queries+' 组':'途牛查价'):'途牛授权查价','shield',q.roomRef?'primary full':'light full')}
           ${!packageMode?btn('mkWeb',q.kind==='ticket'?'网页查票种':'同程查价','globe','light full')+ (connected()?btn('mkJoint','对照途牛与网页报价','scale','tint full'):'')
@@ -214,10 +214,10 @@ const Market=(()=>{
           <small>${packageMode?'途牛核价需请求 '+queries+' 次。'+(q.roomRef?'':'网页组合用同程查交通和酒店，用去哪儿查景区，支持单目的地和成人票。'):
            q.kind==='ticket'?'途牛仅提供起价参考，不计入预算。网页查票种会按城市查同程，按景区名查去哪儿。':
            '同程按城市、日期查询公开页，关键词留在本机。'+(q.kind==='hotel'?'最多查 3 页。':'')} 只查价，不会下单。</small>
-        </section>
+        </details>
         ${!packageMode?gates(q):q.roomRef?'':`<div class="rateGates">${(db.rateBook||[]).length?btn('mkAssemble','用手填价格组合','layers','light mini'):btn('mkNotebook','添加手填报价','plus','light mini')}</div>`}
       </section>
-      <div class="card menu">${row('fareMenu','已购订单与截图','scan','核对票面价格或打开其他平台')}</div>`;
+      <div class="card menu">${row('fareMenu','核对已有订单','scan')}</div>`;
   }
   function update(e){
     if(tab!=='market'||stage!=='form'||!['mkStart','mkEnd','mkStay','mkRt'].includes(e.target?.id))return;

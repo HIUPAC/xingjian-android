@@ -9,6 +9,7 @@ const time=(i,l,v)=>field(i,l,v,'time');
 const select=(id,label,options,value)=>`<label>${label}<select id="${id}">${options.map(([v,k])=>`<option value="${h(v)}" ${String(value??'')===String(v??'')?'selected':''}>${h(k)}</option>`).join('')}</select></label>`;
 const checkbox=(id,label,on)=>`<label class="check"><input type="checkbox" id="${id}" ${on?'checked':''}>${label}</label>`;
 const val=id=>$(id).value.trim(),num=id=>Number(val(id));
+let bagFrom='detail',restoreJob='',sorting='';
 let db,tab='plan',previous='plan',bagTab='tasks',timer,preview=null,importRows=[],pending=null,storedText='',restoreData=null,editTarget,focused,translatePhoto=false;
 const trip=()=>db.trips.find(t=>t.uid===db.active), day=()=>trip()?.days[db.day], draft=()=>day()?.draft;
 const current=()=>J.latest(day()), city=()=>trip()?.city||'';
@@ -28,6 +29,7 @@ function toast(text) {
 function requireThat(test,msg){if(!test)throw Error(msg);}
 function show(title,body,footer='') {
   const opening=$('overlay').hidden;
+  if($('postForm')||$('sheet').querySelector('[data-a="mergeBackup"]'))cleanDraft();
   if($('cbActive')&&!body.includes('id="cbActive"'))Cashbook.reset();
   if(opening)focused=document.activeElement;
   $('overlay').hidden=false;
@@ -37,7 +39,14 @@ function show(title,body,footer='') {
   $('sheet').querySelector('button').focus({preventScroll:true});
   Motion.present(opening);
 }
+function cleanDraft(){
+  Postbook.finish();
+  if(restoreJob)Host.releasePostPhotos?.(restoreJob);
+  restoreJob='';restoreData=null;
+}
+function dismissSheet(){if(!Postbook.question())close();}
 function close() {
+  cleanDraft();
   Regions.dismiss();
   if($('cbActive'))Cashbook.reset();
   if($('currentFace'))Host.forgetPreview?.();
@@ -85,20 +94,42 @@ function skipped(d,p){
 }
 function editor(q,p) {
   const count=q.stops.filter(s=>s.selected).length;
-  return `<div class="between draftTitle"><small>本机草稿 · 已选 ${count} / 8</small>${btn('legs','分段用时','car','plain mini')}</div>
-  ${q.stops.map((s,i)=>`<div class="candidate">
-  <input type="checkbox" data-a="toggle" data-i="${s.id}" aria-label="选择${h(s.name)}" ${s.selected?'checked':''}>
-  <button class="link expand" data-a="stop" data-i="${s.id}"><b>${h(s.name)}</b>${s.fixed?`<em>${s.fixed} 预约</em>`:''}<small>${s.stay} 分钟 · ${s.open==='00:00'&&s.close==='23:59'?'开放时间待核实':s.open+'–'+s.close} · 优先级 ${s.priority}</small></button>
-  <div class="actions">${i?iconBtn('up','up',i,'向上移动'):''}${i<q.stops.length-1?iconBtn('down','down',i,'向下移动'):''}${iconBtn('stop','edit',s.id,'修改地点')}</div></div>`).join('')||'<div class="empty">'+icon('map',40)+'<h3>先选想去的地方</h3><p>粘贴一段攻略，或手动添加地点。<br>也可以直接搜索高德地点。</p></div>'}
-  ${q.stops.length?`<p class="hint">点击地名可改预约与停留。${q.keepOrder?'按当前顺序排程。':'自动优化站序，上下移动可改为指定顺序。'}</p>`:''}
-  <div class="duo">${btn('add','添加地点','plus','tint grow')+btn(count?'preview':'paste',count?'预览路线':'导入攻略',count?'route':'paste','primary grow')}</div>
+  const order=sorting===trip().uid+':'+db.day&&q.stops.length>1;
+  const canRoute=(count+Number(!!q.origin)+Number(!!q.destination))>1;
+  return `${q.stops.length?`<div class="between selectedCount"><small>已选 ${count} 站 · 每天最多 8 站</small>
+    ${q.stops.length>1?btn('reorder',order?'完成排序':'调整顺序',order?'check':'list','mini plain'):''}</div>`:''}
+  <div class="dayStops">${q.stops.map((s,i)=>`<div class="candidate">
+    <input type="checkbox" data-a="toggle" data-i="${s.id}" aria-label="选择${h(s.name)}" ${s.selected?'checked':''}>
+    <button class="link expand" data-a="stop" data-i="${s.id}"><b>${h(s.name)}</b>
+    <small>停留 ${s.stay} 分钟${s.fixed?' · '+s.fixed+' 预约':''}${s.open==='00:00'&&s.close==='23:59'?'':' · '+s.open+'–'+s.close}</small></button>
+    ${order?`<div class="actions">${i?iconBtn('up','up',i,'向上移动'):''}${i<q.stops.length-1?iconBtn('down','down',i,'向下移动'):''}</div>`:iconBtn('stop','chevron',s.id,'修改地点与预约：'+s.name)}</div>`).join('')}</div>
+  <div class="addHere">
+    <div class="inline"><input id="quickStop" maxlength="520" autocomplete="off" enterkeyhint="done" aria-label="输入地名，多站用顿号分隔，回车加入" placeholder="${count?'再加一站':'地名，可用顿号分隔'}">${btn('quickAdd','加入','plus','primary')}</div>
+    <div class="localWays">${btn('add','高德搜索','search','plain mini')+btn('paste','导入攻略','link','plain mini')}</div>
+  </div>
+  ${count?`<div class="agendaActions">${canRoute?btn('routing','查交通','route','light grow'):''}${btn('preview','预览路线','arrow','primary grow')}</div>`:''}
+  ${count&&canRoute?btn('legs','手填分段用时','clock','plain full mini'):''}
   ${p?btn('discard','保留原计划 · v'+p.v,'history','plain full'):''}`;
 }
-
-
+// Explicit delimiters only: never treat spaces in a station or street address as a list.
+function quickNames(value){
+  return Array.from(new Set(value.split(/(?:、|→|⇒|->)/u).map(s=>s.trim()).filter(Boolean)));
+}
+function quickAdd(){
+  const names=quickNames(val('quickStop'));
+  requireThat(names.length,'先写下地名，也可以点「高德搜索」。');
+  requireThat(names.length<=8,'一次最多加 8 站；长清单请用「导入攻略」。');
+  requireThat(names.every(s=>s.length<=64),'单个地名请控制在 64 字以内。');
+  const next=names.filter(name=>!draft().stops.some(s=>s.name.trim()===name));
+  requireThat(next.length,'这一天已经有这个地点了，点地名可以修改。');
+  const room=Math.max(0,8-draft().stops.filter(s=>s.selected).length);
+  const msg=next.length>room?`已添加 ${next.length} 站，其中 ${next.length-room} 站先放入候选`:
+      `第 ${db.day+1} 天已加入 ${next.length} 站`+(next.length<names.length?'，已跳过重复地点':'');
+  edit(q=>next.forEach(name=>append(q,unknown(name))),msg);
+}
 function bag(){
   const t=trip(),sum=t.expenses.reduce((n,e)=>n+e.cents,0);
-  return `<section class="single"><div class="between"><h2>旅行行囊</h2>${btn('library',h(t.name),'folder','tint mini')}</div>
+  return `<section class="single tripBag"><div class="between"><h2>${h(t.name)}</h2>${btn('library','切换','folder','plain mini')}</div>
   <div class="card"><div class="segments">${[['tasks','清单'],['money','记账'],['memo','手记']].map(([k,l])=>btn('bagTab',l,'','segment '+(bagTab===k?'on':''),k)).join('')}</div>
   ${bagTab==='tasks'?`<h3>已备好 ${t.tasks.filter(s=>s.done).length} / ${t.tasks.length} 项</h3>
   <div class="inline"><input id="task" placeholder="证件、充电器、预约凭证…" maxlength="100">${btn('addTask','添加','plus','primary')}</div>
@@ -122,10 +153,13 @@ function library(trash=false){
 function tripForm(create,prefill=""){
   const t=trip();
   show(create?'新建行程':'行程信息',
-    input('city','目的地城市',create?prefill:t.city,32)+input('name','行程名称（选填）',create?'':t.name)+
+    input('city','目的地城市',create?prefill:t.city,32)+
     `<div class="pair">${field('date','首日日期',create?J.dateAt():t.date,'date','min="1900-01-01" max="9998-12-31"')+field('count','天数',create?1:t.days.length,'number','min="1" max="60"')}</div>
-    <p class="hint">按当地时间分日规划。支持任意城市手动添加地点，无需定位。减少天数只能移除末尾没有记录的日期。</p>`,
+    ${input('name','行程名称（选填）',create?'':t.name)}
+    ${create?'':'<p class="hint">只能移除末尾没有记录的日期。</p>'}`,
     okBtn('saveTrip',create?'创建行程':'保存修改',create?(prefill?'addNew':'new'):'edit'));
+  $('name').placeholder='留空就用城市命名';
+  if(create&&!prefill)$('city').focus();
   if(!create&&t.region)Regions.mark($('city'),{title:t.region});
 }
 function saveTrip(create,place=null){
@@ -139,7 +173,7 @@ function saveTrip(create,place=null){
       const t=J.trip(name,c,dt,n);t.region=region;db.trips.unshift(t);db.active=t.uid;db.day=0;if(place)append(draft(),place);
     }else{
       const t=trip();Object.assign(t,{city:c,region,name,date:dt});
-      while(t.days.length<n)t.days.push(J.day());t.days.length=n;db.day=Math.min(n-1,db.day);
+      while(t.days.length<n)t.days.push(J.day());t.days.length=n;db.day=Math.min(db.day,n-1);db.day=Math.min(n-1,db.day);
     }
     tab='detail';
   },create?'已创建，可以开始添加地点':'行程信息已更新',true,true);
@@ -221,20 +255,38 @@ function share(){
   show('分享已保存行程',`<p class="hint">只包含各天最新正式路线。请确认下方文字可以分享。</p><textarea id="shared" readonly rows="10">${h(text)}</textarea>`,okBtn('send','打开系统分享'));
 }
 function backup(){
-  const raw=JSON.stringify(db);
-  Host.exportJson(raw);
+  const snapshot={...db};
+  if(db.passport)snapshot.passport=Passport.portable(db.passport);
+  Host.exportJson(JSON.stringify(snapshot));
   close();
 }
-function importFile(raw){
+function exportChoice(){
+  const n=(db.passport||[]).reduce((n,e)=>n+e.photos.length,0);
+  show('导出本机备份',`<p>包括行程、回收站、城市邮册、账本、对话和同行资料。不含服务密钥或头像。文件未加密，请妥善保存。</p>
+    ${n?`<p>邮册有 ${n} 张照片。换机时选含照片的 ZIP，导入时无需解压。</p>`:''}`,
+    n?btn('exportYes','仅文字 JSON','','light grow')+okBtn('portableYes','含照片 ZIP'):okBtn('exportYes','导出 JSON'));
+}
+function importFile(raw,job=''){
   try{
-    const x=J.parse(raw,true);
-    restoreData=x;
-    confirmBox('导入备份','将新增 '+x.trips.length+' 个行程副本，合并收藏。已有周末草案和原记录不会被覆盖。','mergeBackup','','确认导入');
-  }catch(e){toast('无法识别该备份，请使用行笺导出的完整 JSON 文件。');}
+    const x=J.parse(raw,true,!!job);
+    const photos=(x.passport||[]).reduce((n,e)=>n+e.photos.length,0);
+    const desc=x.passport?.length?'，合并 '+x.passport.length+' 条城市记忆和 '+photos+' 张照片':'';
+    confirmBox('导入备份','将新增 '+x.trips.length+' 个行程副本，合并收藏'+desc+'。已有周末草案和原记录不会被覆盖。','mergeBackup','','确认导入');
+    restoreData=x;restoreJob=job;
+  }catch(e){
+    if(job)Host.releasePostPhotos?.(job);
+    toast('无法识别该备份，请选择行笺导出的完整 JSON 或 ZIP。');
+  }
 }
 
 window.nativeResult=(event,payload)=>{
   try{
+    if(event==='postPhotos')return Postbook.received(payload);
+    if(event==='postArchive'){
+      const split=payload.indexOf('|');
+      if(split===32)return importFile(payload.slice(split+1),payload.slice(0,split));
+      return toast('照片备份无法打开。');
+    }
     if(event.startsWith('bill'))return Cashbook.event(event,payload);
     if(event==='areaLocation')return Regions.position(payload);
     if(event==='facePreview')return Portrait.set(payload);
@@ -276,6 +328,10 @@ window.nativeResult=(event,payload)=>{
   }catch(e){toast(e instanceof SyntaxError?'返回内容无法解析，请重试。':e.message);}
 };
 function handle(a,i,el){
+  // Don't leave a success message covering the user's next view or its controls.
+  if(!$('toast').hidden){clearTimeout(timer);$('toast').hidden=true;}
+  if(el?.closest('#tripTools, #chatTools')&&a!=='close')close();
+  if(a.startsWith('post'))return Postbook.action(a,i);
   if(a.startsWith('loc')&&a!=='locate')return Regions.action(a,i,el);
   if(a.startsWith('mk'))return Market.action(a,i);
   if(a.startsWith('way'))return Guidance.action(a,i);
@@ -288,10 +344,17 @@ function handle(a,i,el){
   if(a.startsWith('ld'))return Ledger.action(a,i,el);
   if(a.startsWith('chg'))return Changes.action(a,i,el);
   const t=trip(),q=draft(),d=day(),n=Number(i);
-  const switchTo=id=>{db.active=id;db.day=0;tab=id?'detail':'plan';};
+  const switchTo=id=>{
+    const t=db.trips.find(t=>t.uid===id);
+    const currentDay=t?.days.findIndex((_,n)=>J.dateAt(t.date,n)===J.dateAt());
+    db.day=currentDay>=0?currentDay:id===db.active?db.day:0;
+    db.active=id;sorting='';tab=id?'detail':'plan';
+  };
   const getTrip=()=>db.trips.find(t=>t.uid===i);
   switch(a){
-    case 'close':return close();
+    case 'close':return dismissSheet();
+    case 'quickAdd':return quickAdd();
+    case 'reorder':sorting=sorting===t.uid+':'+db.day?'':t.uid+':'+db.day;return render();
     case 'tab':if(i==='explore')return mapTab();tab=i;return render(true);
     case 'library':return library();
     case 'trash':return library(true);
@@ -304,7 +367,7 @@ function handle(a,i,el){
     case 'erase':return confirmBox('永久删除','删除“'+getTrip().name+'”及全部历史记录？此操作无法撤销。','eraseYes',i,'永久删除');
     case 'eraseYes':return act(()=>db.trips=db.trips.filter(t=>t.uid!==i||!t.trash),'已永久删除');
     case 'recover':return act(()=>{getTrip().trash=false;if(!db.active)switchTo(i);},'已恢复至我的行程');
-    case 'day':return act(()=>{db.day=n;},'');
+    case 'day':sorting='';return act(()=>{db.day=n;},'');
     case 'moreDay':requireThat(t.days.length<60,'每个行程最多 60 天。');return act(()=>{t.days.push(J.day());db.day=t.days.length-1;},'已添加一天');
     case 'params':return params();
     case 'saveParams':{
@@ -370,7 +433,8 @@ function handle(a,i,el){
     }
     case 'delExpense':return confirmBox('移除账目','删除这笔 '+money(t.expenses[n].cents)+' 的支出？','delExpenseYes',i);
     case 'delExpenseYes':return act(()=>t.expenses.splice(n,1),'已删除');
-    case 'export':return confirmBox('导出本机备份','备份含所有行程、回收站、手记和账目，以明文 JSON 保存。请妥善保管，包含对话、周末条件、成员及订单资料，不含服务密钥。','exportYes','','导出');
+    case 'export':return exportChoice();
+    case 'portableYes':Host.exportPortable();return close();
     case 'exportYes':return backup();
     case 'restore':return Host.importJson();
     case 'mergeBackup':return act(()=>{
@@ -389,6 +453,10 @@ function handle(a,i,el){
         if(x.active===old.uid)switchTo(t.uid);
       }
       if(x.active)db.day=x.day;
+      if(x.passport?.length){
+        db.passport??=[];
+        Passport.merge(db.passport,x.passport,remap,J.uid);
+      }
       requireThat(x.chats.length+db.chats.length<=50,'对话过多，请先清理。');
       for(const c of x.chats)db.chats.push({...c,id:J.uid(),trip:remap.get(c.trip)||''});
       for(const s of x.favorites)if(!db.favorites.some(a=>sameSpot(a,s)))db.favorites.push(s);
@@ -400,10 +468,10 @@ function handle(a,i,el){
 
 JourneyGlass.onCopy(id=>Market.action('mkCopy',id));
 document.addEventListener('click',async e=>{
-  if(e.target===$('overlay'))return close();
+  if(e.target===$('overlay'))return dismissSheet();
   const b=e.target.closest('[data-a]');if(!b||b.hasAttribute('data-merge'))return;
   // 分享、语音和识图回调只写草稿，脚本触发的点击不能提交模型请求。
-  if(!e.isTrusted&&(/^(mk|way|face|locCheck|cb)/.test(b.dataset.a)||['rideDidi','railApp','navHere','navLeg','navDrive','navigate','wkSite','ask','aiImport','send','wkAskOK','wkCalendarOK','wkCalendarFile','wkShareOK','wkSite','chgFetch','exportYes','advAsk','chgAsk','ordScan','ntSave','ntExact','ntGrant','ntChannel','fareGo','fareCheckout','fareScan'].includes(b.dataset.a)))return;
+  if(!e.isTrusted&&(/^(post|mk|way|face|locCheck|cb|portableYes)/.test(b.dataset.a)||['rideDidi','railApp','navHere','navLeg','navDrive','navigate','wkSite','ask','aiImport','send','wkAskOK','wkCalendarOK','wkCalendarFile','wkShareOK','wkSite','chgFetch','exportYes','advAsk','chgAsk','ordScan','ntSave','ntExact','ntGrant','ntChannel','fareGo','fareCheckout','fareScan'].includes(b.dataset.a)))return;
   try{await handle(b.dataset.a,b.dataset.i||'',b);}catch(err){toast(err.message||'操作失败，请检查填写内容。');}
 });
 document.addEventListener('input',e=>{
@@ -415,20 +483,24 @@ document.addEventListener('input',e=>{
 });
 window.appBack=()=>{
   if(Regions.dismiss())return true;
-  if(!$('overlay').hidden){close();return true;}
+  if(!$('overlay').hidden){dismissSheet();return true;}
+  if(tab==='postAlbum'||tab==='postCity')return Postbook.back();
   if(tab==='market'){Market.back();return true;}
   if(tab==='guide'){Guidance.leave();return true;}
   if(tab==='explore'&&document.querySelector('.drawer.expanded')){setDrawer(false);return true;}
   if(tab==='plan')return false;
   if(tab==='weekend'){Week.back();return true;}
   if(tab==='ledger'){tab=trip()?'detail':'plan';render(true);return true;}
-  tab=tab==='ai'?chatBack:tab==='explore'?mapBack:tab==='bag'?'detail':['settings','inbox'].includes(tab)?previous:'plan';
+  tab=tab==='ai'?chatBack:tab==='explore'?mapBack:tab==='bag'?bagFrom:['settings','inbox'].includes(tab)?previous:'plan';
   render(true);return true;
 };
 document.addEventListener('keydown',e=>{
   if($('areaPicker')){if(e.key==='Escape'){e.preventDefault();Regions.dismiss();}return;}
   Motion.key(e);
   if(e.key==='Escape')window.appBack();
+  if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.id==='quickStop'){
+    e.preventDefault();try{quickAdd();}catch(error){toast(error.message);}return;
+  }
   if(e.key==='Enter'&&e.target.id==='task')document.querySelector('[data-a=addTask]').click();
   if(e.key==='Enter'&&e.target.id==='query')document.querySelector('[data-a=lookup]').click();
 });

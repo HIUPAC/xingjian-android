@@ -57,7 +57,7 @@ final class LocalPortrait {
         }
     }
 
-    String stage(Context app, Uri uri) throws IOException {
+    static byte[] sourceBytes(Context app, Uri uri) throws IOException {
         if (!"content".equals(uri.getScheme())) throw new IOException();
         byte[] bytes;
         try (InputStream in = app.getContentResolver().openInputStream(uri);
@@ -71,19 +71,21 @@ final class LocalPortrait {
             }
             bytes = encoded.toByteArray();
         }
+        return bytes;
+    }
+    static Bitmap decode(byte[] bytes, Matrix orientation, int longest) throws IOException {
         Bitmap source;
-        Matrix orientation = new Matrix();
         if (Build.VERSION.SDK_INT >= 28) {
             source = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
                     (decoder,info,unused) -> {
                         decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                        decoder.setTargetSampleSize(sample(info.getSize().getWidth(),info.getSize().getHeight()));
+                        decoder.setTargetSampleSize(sample(info.getSize().getWidth(),info.getSize().getHeight(),longest));
                     });
         } else {
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
-            opts.inSampleSize = sample(opts.outWidth,opts.outHeight);
+            opts.inSampleSize = sample(opts.outWidth,opts.outHeight,longest);
             opts.inJustDecodeBounds = false;
             source = BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
             try (ByteArrayInputStream input = new ByteArrayInputStream(bytes)) {
@@ -100,6 +102,11 @@ final class LocalPortrait {
             } catch (IOException ignored) { /* image has no readable EXIF */ }
         }
         if (source == null) throw new IOException();
+        return source;
+    }
+    String stage(Context app, Uri uri) throws IOException {
+        Matrix orientation = new Matrix();
+        Bitmap source = decode(sourceBytes(app,uri),orientation,0);
         Bitmap square = Bitmap.createBitmap(PIXELS,PIXELS,Bitmap.Config.ARGB_8888);
         try {
             RectF bounds = new RectF(0,0,source.getWidth(),source.getHeight());
@@ -122,11 +129,15 @@ final class LocalPortrait {
             square.recycle();
         }
     }
-    private static int sample(int w,int h) {
+    private static int sample(int w,int h,int longest) {
         if (w < 1 || h < 1 || Math.max(w,h) > 30000 || (long) w*h > 144000000L)
             throw new IllegalArgumentException();
         int step=1;
-        while (Math.min(w,h)/(step*2) >= PIXELS || Math.max(w,h)/step > 1600) step*=2;
+        if (longest>0) {
+            while (Math.max(w,h)/(step*2)>=longest || (long)w*h/step/step>6000000L) step*=2;
+        } else {
+            while (Math.min(w,h)/(step*2) >= PIXELS || Math.max(w,h)/step > 1600) step*=2;
+        }
         return step;
     }
 }

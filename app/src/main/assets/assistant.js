@@ -25,16 +25,17 @@ function chatView(){
   const c=conversation(),messages=c?.items||[],thinking=pending?.type==='chat'&&pending.id===chatId;
   const welcome=`<div class="welcome"><div class="buddy">${icon('assistant',30)}</div>
     <div class="overline">行笺 · 旅行助手</div><h2>这次想去哪里？</h2><p>${trip()?'可以一起核对「'+h(trip().name)+'」的安排。':'告诉我出发时间、同行人和偏好，一起排一份短途计划。'}</p>
-    <div class="card menu">${row('createAI','规划一次旅行','compass','从目的地或一个想法开始')+row('mkOpen','比较出行预算','layers','按日期与人数查组合报价','bundle')+row('advOpen','看看行程要不要调','cloud','结合已知天气、预约和班次')+row('paste','从攻略整理地点','paste','截图、文字与链接')}</div></div>`;
+    <div class="card menu">${row('createAI','规划一次旅行','compass')+
+      (trip()?row('advOpen','根据天气和预约调整行程','cloud'):row('paste','从攻略整理地点','paste'))}</div></div>`;
   const feed=messages.map((m,k)=>m.role==='user'?`<div class="bubble">${h(m.text)}</div>`:
     `<article class="answer"><b>${icon('assistant',18)} 行笺助手</b><div class="note">${h(m.text)}</div>${m.plan?planCard(m.plan,k):''}${btn('copyMsg','复制','copy','plain mini',k)}</article>`).join('');
   const prompts=['推荐交通方便的住宿区域','整理各景点预约注意事项','细化每天交通与步行路线'];
-  const shortcuts=[['mkOpen','出行比价','layers'],['wkOpen','周末一起去','date'],['rideDidi','滴滴打车','car'],['railApp','铁路 12306','train'],['expenseQuick','旅行记账','list'],['advOpen','调整建议','cloud'],['judge','检查行程','scale'],['ordScan','识别订单','scan'],['paste','智能解析','link'],['optChat','路线优化','route'],['translate','照片翻译','photo'],['food','餐厅推荐','utensils'],['hotel','酒店查询','hotel']];
+  const shortcuts=[['mkOpen','出行比价','layers'],['translate','照片翻译','photo'],['judge','检查行程','scale']];
   return `<section class="chat">
     <div class="chatHead">${iconBtn('back','back','','退出对话')}${trip()?btn('viewTrip',h(trip().name)+icon('chevron',15),'','pill'):'<b>行笺助手</b>'}${iconBtn('chatMenu','menu','','对话记录')}</div>
     <div id="feed">${messages.length?feed:welcome}${thinking?`<div class="thinking" role="status">${icon('spin',19)} 正在思考</div>`:messages[messages.length-1]?.role==='ai'?prompts.map((p,i)=>btn('suggest',h(p),['bed','ticket','train'][i],'prompt',p)).join(''):''}</div>
     <div class="composer"><div class="shortcuts">${shortcuts.map(([a,t,k])=>btn(a,t,k,'pill mini')).join('')}</div>
-    <div class="talk">${iconBtn('attach','plus','','添加附件')}<textarea id="question" aria-label="旅行问题" rows="1" maxlength="4000" placeholder="发消息或语音输入">${h(composer)}</textarea><span id="chatGo">${goButton()}</span></div>
+    <div class="talk">${iconBtn('attach','plus','','添加附件和更多工具')}<textarea id="question" aria-label="旅行问题" rows="1" maxlength="4000" placeholder="发消息或语音输入">${h(composer)}</textarea><span id="chatGo">${goButton()}</span></div>
     <small>AI 生成 · 发送时对话、行程和偏好会传给小米，可能计费</small></div></section>`;
 }
 function goButton(){return pending?.type==='chat'?btn('stopAI','','stop','stopAI','','停止等待'):composer.trim()?iconBtn('ask','send','','发送'):iconBtn('voice','mic','','语音输入');}
@@ -106,7 +107,11 @@ function chatAction(a,i){
     case 'createAI':return ai('帮我创建出行计划：我想去');
     case 'suggest':return ai(i);
     case 'chatMenu':return chatMenu();
-    case 'attach':return show('添加',row('ordScan','识别订单','scan','火车、机票、酒店、景区')+row('photo','识别攻略截图','photo','图片只在本机识别')+row('paste','攻略链接或文字','link')+row('key','小米 MiMo','settings',configHint()));
+    case 'attach':return show('更多工具',`<section id="chatTools" class="menu">${
+      row('photo','识别攻略截图','photo','图片只在本机识别')+row('paste','攻略链接或文字','link')+row('ordScan','识别订单','scan')+
+      row('wkOpen','周末一起去','date')+row('expenseQuick','旅行记账','receipt')+(trip()?row('advOpen','按天气和预约调整','cloud'):'')+row('optChat','规划路线','route')+
+      row('food','搜索餐厅','utensils')+row('hotel','搜索酒店','hotel')+row('rideDidi','打开滴滴','car')+
+      row('railApp','铁路 12306','train')+row('key','小米 MiMo','settings',configHint())}</section>`);
     case 'translate':
       if(reading)return toast('正在本机识别文字，请稍候。');
       translatePhoto=true;return Host.photo();

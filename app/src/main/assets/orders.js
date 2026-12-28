@@ -42,16 +42,16 @@ const Orders=(()=>{
     const rows=all.filter(({o})=>mode==='all'||(mode==='active')===upcoming(o)).sort((a,b)=>
       (a.o.date+(a.o.time||'24')).localeCompare(b.o.date+(b.o.time||'24'))*(mode==='old'?-1:1));
     return `<section class="single orders">
-      <div class="scanBanner"><div class="eyebrow">${icon('shield',16)} 本机识别</div><h2>识别订单，关联行程</h2>
-        <p>火车票、机票、酒店、景区门票<br>一次选 1–8 张，每张放一笔订单。</p>
+      <div class="scanBanner">
+        <h2>${all.length?'添加订单':'把订单放进行程'}</h2>
+        <p>${all.length?'选 1–8 张截图，在本机识别。':'车票、机票、酒店和门票截图。'}</p>
         <div class="duo">${btn('ordScan','识别截图','scan','primary grow inkPress')+btn('ordText','粘贴文字','paste','light grow inkPress')}</div></div>
-      <div class="card menu">${row('mkOpen','预订前先比价','layers','查车票、机票、房价和门票','bundle')}</div>
       <div class="between"><h3>订单夹</h3>${btn('ordAdd','手动登记','plus','plain mini')}</div>
       ${trips.length>1?select('ordFilter','查看行程',[['','全部行程'],...trips.map(t=>[t.uid,t.name+' · '+t.date])],filter):''}
       <div class="segments" data-segment="订单状态">${[['active','待出行'],['old','已结束'],['all','全部']].map(([m,l])=>`<button type="button" data-a="ordMode" class="segment ${mode===m?'on':''}" data-i="${m}" aria-pressed="${m===mode}">${l}</button>`).join('')}</div>
       <div class="card ticketStack">${rows.length?rows.map(({t,o})=>ticket(t,o)).join(''):
-        '<div class="empty">'+icon('ticket',38)+'<h3>'+(all.length?'此分类还没有订单':'还没有登记订单')+'</h3><p>'+(all.length?'切换分类查看其他记录。':'选择订单截图，核对后就能在行程当天看到。')+'</p></div>'}</div>
-      <div class="card menu">${row('fareMenu','查看原平台订单','external','12306、携程与已有订单链接')+row('ntSettings','出行提醒','bell','出发、预约、入住退房与天气变化')}</div>
+        '<div class="empty">'+icon('ticket',38)+'<h3>'+(all.length?'此分类还没有订单':'还没有登记订单')+'</h3><p>'+(all.length?'切换分类查看其他记录。':'保存后，订单会出现在行程对应的日期。')+'</p></div>'}</div>
+      <div class="card menu">${row('ntSettings','出行提醒','bell','出发、预约与天气变化')+row('mkOpen','预订前比价','layers','','bundle')}</div>
       <p class="hint">只保存你确认的字段。这里不会向平台购票、退订、退款或扣款，实际订单状态请在原平台核实。</p></section>`;
   }
   function scan(){

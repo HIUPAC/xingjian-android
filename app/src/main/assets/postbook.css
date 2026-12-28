@@ -1,0 +1,211 @@
+/* 城市邮册。让花边和彩色图像只留在纸面，页面文字与图标使用油墨。 */
+body:is([data-page=detail],[data-page=postAlbum],[data-page=postCity]) #top:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+body:is([data-page=detail],[data-page=postAlbum],[data-page=postCity]) #top>:first-child{justify-self:start}
+body:is([data-page=detail],[data-page=postAlbum],[data-page=postCity]) #top>:last-child{justify-self:end}
+#top button.headAction{display:inline-flex;background:#fff;box-shadow:var(--glaze);color:#000;
+  padding-inline:13px;gap:6px;min-height:42px;font-size:.88rem;white-space:nowrap}
+#top .headAction .ico{width:17px;height:17px}
+body:is([data-page=postAlbum],[data-page=postCity],[data-page=detail]){background:#fff;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+#main .calm .boarding{min-height:clamp(204px,60vw,282px);margin-top:6px}
+.calm:not(.hasTrips) .boarding h1{font-family:var(--hello);font-weight:var(--hello-w,500)}
+.calm .boardingDate .folioBadge{background:#fff;padding:4px 10px;border-radius:99px;color:#000;font-size:.766rem}
+.homePair,.dailyInfo,.localWays,.tripShelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+.homePair{margin:12px 0 0;padding-bottom:12px;border-bottom:1px solid #0002}
+.homePair button,.dailyInfo button,.localWays button,.tripShelf button{
+  padding:8px 4px;gap:.45em;color:#000;min-height:46px;border:0;background:none;
+  box-shadow:none;position:relative;border-radius:16px;font-size:.93rem;font-weight:520}
+.homePair button+button:before,.dailyInfo button+button:before,.tripShelf button+button:before{
+  content:'';position:absolute;left:0;width:1px;height:1.1em;background:#0002}
+.homePair .postCheckin .ico:last-child{display:none}
+#main .calm .spread{margin:18px 0 10px}
+#main .calm .spread button{padding-inline-end:0;gap:2px}
+#main .modeRow button.priceShortcut{
+  color:#000;background:none;box-shadow:none;gap:10px;padding:7px 0;line-height:1.4;
+  font-size:.92rem;font-weight:500;border:0;border-radius:14px;min-width:0}
+#main .modeRow .priceShortcut>.ico{width:26px;height:26px;stroke-width:1.65}
+#main .calm .wkBanner{margin-top:30px}
+#main .calm .tripList{padding:0}
+#main .itinerary{display:block;padding-top:4px}
+#main .itinerary .planTitle{display:block;min-height:0;padding:6px 0 18px;background:none;color:#000;
+  border:0;box-shadow:none;margin:0;border-radius:0}
+.itinerary .planTitle .overline,.itinerary .planTitle .hint{font-size:.82rem;margin:0;font-weight:480}
+#main .itinerary .planTitle .coverTitle{display:block;max-width:100%;text-align:left;white-space:normal;
+  overflow-wrap:anywhere;color:#000;min-height:40px;line-height:1.4;padding:0;margin:3px 0;
+  background:none;box-shadow:none;font-size:1.62rem;letter-spacing:.025em;font-weight:var(--book-w);font-family:var(--book)}
+.itinerary .coverTitle .ico{margin-inline-start:4px}
+#main .itinerary .days{margin-bottom:6px}
+.dailyInfo{border-bottom:1px solid #0002;margin-bottom:18px;padding-bottom:7px}
+.dailyInfo button,.dailyInfo button.plain.mini{color:#000;min-height:44px;font-size:.866rem;padding-inline:4px;gap:6px}
+.dailyInfo button:first-child{justify-content:flex-start;padding-left:1px}
+#main .itinerary .agenda{padding:0;margin:0;border-radius:0;box-shadow:none;border:0;background:none}
+.agenda>.between h2{font-size:1.18rem;line-height:1.5;margin:0}
+.agenda>.between button.mini{padding-right:0;font-size:.834rem}
+.agenda .selectedCount small{font-size:.79rem}
+.agenda>.sub{margin:4px 0}
+.dayStops .candidate{gap:10px;padding:5px 0;min-height:68px}
+.dayStops .candidate .link{min-height:54px;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.dayStops .candidate .link small{margin-top:4px;line-height:1.5;font-size:.8rem}
+.dayStops .candidate .sq{min-width:38px;min-height:44px;border-radius:14px;padding:5px;background:none;box-shadow:none}
+.addHere{margin:15px 0}
+.addHere .inline{display:flex;align-items:center;gap:8px}
+#quickStop{flex:1 1 120px;min-width:0;margin:0;min-height:48px;padding:11px 13px;font-size:.925rem}
+.addHere .inline button{flex:none;min-height:48px;padding-inline:17px}
+.addHere .localWays{margin-top:4px}
+.addHere .localWays button{font-size:.841rem}
+.agendaActions,.postCompose{display:flex;align-items:center;gap:12px}
+.agendaActions button,.postCompose button{flex:1;min-height:50px}
+.tripShelf{grid-template-columns:1.25fr 1fr 1fr;margin:21px 0 0}
+.itinerary .postCheckin{display:flex;width:100%;min-height:56px;padding:10px 16px;margin:24px 0 0;
+  border-radius:17px;corner-shape:var(--corners);box-shadow:inset 0 0 0 1px #0002;
+  color:#000;background:#fff;gap:10px;font-size:.95rem;justify-content:flex-start}
+.itinerary .postCheckin .ico:last-child{margin-left:auto}
+#tripTools h3{margin:20px 0 4px;font-family:var(--book);font-size:1rem}
+#tripTools h3:first-child{margin-top:6px}
+#tripTools .menu{padding-block:0}
+#tripTools .menu .row{min-height:54px}
+#main .market .otherChannels{display:block;min-height:0;margin-top:12px}
+#main .market .otherChannels summary,.quietFold summary{display:flex;gap:10px;list-style:none;align-items:center;
+  padding:8px 0;min-height:44px;font-weight:560;cursor:pointer;font-size:.95rem}
+#main .market .otherChannels summary::-webkit-details-marker,.quietFold summary::-webkit-details-marker{display:none}
+#main .market .otherChannels summary .ico,.quietFold summary .ico{margin-left:auto;transition:transform .3s ease}
+#main .market .otherChannels[open] summary .ico,.quietFold[open] summary .ico{transform:rotate(180deg)}
+#main .market details.otherChannels:not([open]){padding-block:5px}
+.quietMe .membership{margin:2px 0 20px;border:0;box-shadow:none;overflow:visible;border-radius:0}
+#main .quietMe .membership .account{min-height:96px;padding:8px 1px;text-align:left;gap:17px;box-shadow:none;background:none}
+#main .quietMe .membership .account>.ico{padding:0;width:17px;box-shadow:none}
+.quietMe .membership .account b{font-family:var(--book);font-size:1.44rem;font-weight:var(--book-w)}
+.quietMe .membership .account small{font-size:.842rem;font-weight:440}
+#main .quietMe .kept{margin:18px 0 0;padding:0;box-shadow:none;background:none}
+#main .quietMe .kept .row{padding:12px 2px;min-height:61px;border-bottom:1px solid #00000019}
+#main .quietMe .kept .row b{font-weight:540;font-size:.985rem}
+.quietMe .quietFold summary{min-height:60px;padding:10px 2px}
+.quietFold summary span{font-size:.802rem;font-weight:400;margin-left:6px}
+.settingsPage .quietFold{padding:0 16px;margin:12px 0}
+.settingsPage .quietFold p{font-size:.856rem;line-height:1.8;margin:10px 0}
+.postPrint{display:block;max-width:100%;width:100%;height:auto;aspect-ratio:300/348;
+  filter:drop-shadow(0 1px 1px #0002) drop-shadow(0 5px 8px #00000014)}
+.postInvite,.postShelf{
+  width:100%;position:relative;isolation:isolate;overflow:hidden;color:#000;background:#fff;
+  border:1px solid #0002;box-shadow:0 6px 22px -11px #0001;
+  border-radius:25px;corner-shape:var(--corners);text-align:left}
+#main .postInvite{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:6px;
+  min-height:208px;padding:22px clamp(16px,5vw,24px);align-items:center;justify-items:start}
+.postInvite:before,.postShelf:before{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 1px 1px,#00000013 .6px,transparent 1px) 0 0/8px 8px;
+  mask-image:linear-gradient(110deg,transparent 30%,#000);z-index:-1;pointer-events:none}
+.postInvite>span:first-child{display:block;position:relative;z-index:1}
+.postInvite b,.postShelf .postLink b{font-family:var(--book);font-weight:var(--book-w);font-size:1.38rem;letter-spacing:.055em}
+.postInvite small{display:block;margin:9px 0 18px;font-weight:450;line-height:1.7;color:#000;font-size:.865rem}
+.postInvite strong,.postShelf button.postBlack{display:inline-flex;gap:4px;align-items:center;justify-content:center;
+  font-size:.858rem;color:#fff;background:#000;padding:9px 13px;border-radius:99px;min-height:41px;white-space:nowrap}
+.postPaperArt{position:relative;display:block;width:100%;max-width:150px;transform:rotate(8deg);justify-self:center}
+.postPaperArt:before{content:'';position:absolute;background:#fff;inset:6px;border:1px solid #0002;transform:rotate(-17deg);
+  box-shadow:0 2px 8px #0001;z-index:-1}
+.postShelf{padding:16px 17px 6px}
+.postShelf>.between{gap:6px}
+.postShelf .postLink,.postShelf .postRecall,.postMini,.postTile{color:#000;box-shadow:none;background:none;border:0;padding:0}
+.postShelf .postLink{gap:6px;justify-content:flex-start;min-width:0;flex-wrap:wrap;border-radius:12px}
+.postShelf .postLink small{font-weight:480;color:#000;font-size:.806rem}
+.postShelf button.postBlack{min-height:40px;flex:none}
+.postRail{display:flex;justify-content:center;margin:17px -3px 22px;gap:3%;align-items:center}
+.postMini{width:31%;max-width:140px;min-width:0;border-radius:0;overflow:visible}
+.postMini canvas{transform:rotate(-5deg)}
+.postMini:nth-child(2) canvas{transform:rotate(4deg)}
+.postMini:nth-child(3) canvas{transform:rotate(-2deg)}
+.postRail.count2 .postMini{width:39%}
+.postRail.count1 .postMini{width:48%}
+.postShelf .postRecall{border-radius:0;display:flex;width:100%;border-top:1px solid #0002;
+  min-height:62px;gap:14px;justify-content:space-between;text-align:left;padding:12px 0 9px}
+.postRecall span{min-width:0}
+.postRecall small,.postRecall b{display:block;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.postRecall small{font-size:.78rem;font-weight:480;margin-bottom:4px}
+.postRecall b{font-size:1rem;font-family:var(--book);font-weight:var(--book-w)}
+.postPage{width:100%;max-width:680px;margin:auto;overflow-wrap:anywhere;text-align:center}
+.postPage h1{font-family:var(--book);font-weight:var(--book-w);font-size:1.84rem;margin:0;letter-spacing:.08em;line-height:1.48}
+.postPage>p{font-size:.91rem;color:#000;margin:6px 0 0;line-height:1.6}
+.postAlbum{padding-top:20px}
+.postAlbum>h1{font-size:1.62rem;letter-spacing:.035em}
+.postAlbum .postSearch{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid #0003;
+  border-radius:99px;padding-inline:16px;margin:22px 0 0}
+#main .postPage #postFilter{margin:0;outline:0!important;border-color:transparent!important;box-shadow:none!important;box-shadow:none;border:0;padding:11px 0;background:none;min-width:0}
+.postAlbum .postSearch:focus-within{box-shadow:0 0 0 1px #000}
+.postGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px clamp(18px,7vw,36px);padding:33px 2px}
+.postGrid .postTile{display:block;width:100%;max-width:205px;justify-self:center;border-radius:0}
+.postTile:nth-child(4n+1) .postPrint,.postTile:nth-child(4n) .postPrint{transform:rotate(-3deg)}
+.postTile:nth-child(4n+2) .postPrint,.postTile:nth-child(4n+3) .postPrint{transform:rotate(3deg)}
+.postTile span,.postTile small{display:block;white-space:normal;line-height:1.55}
+.postTile span{font-size:1rem;margin-top:13px;font-weight:620}
+.postTile small{font-size:.774rem;font-weight:420;color:#000;margin-top:2px}
+.postQuiet{padding:20px 0}
+.postHero{display:flex;justify-content:center;padding:24px 0 22px}
+.postHero .postPrint.big{width:56%;max-width:254px;width:clamp(150px,min(56vw,27svh),254px);transform:rotate(-3deg);
+  filter:drop-shadow(0 1px 1px #0003) drop-shadow(0 10px 14px #00000014)}
+.postCompose{max-width:360px;margin:22px auto 32px}
+.postCompose button{font-size:.954rem;gap:8px}
+.postRule{display:flex;gap:14px;align-items:baseline;justify-content:space-between;text-align:left;border-bottom:1px solid #000;padding:0 0 12px}
+.postRule b{font-family:var(--book);font-size:1.15rem;font-weight:var(--book-w)}
+.postRule small{font-size:.856rem}
+.postEntry{text-align:left;padding:15px 0 23px;border-bottom:1px solid #0002}
+.postEntry:last-of-type{border:0}
+.postWhen{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.postWhen time{font-size:.93rem;font-weight:590;font-variant-numeric:tabular-nums}
+.postWhen span{font-size:.775rem;border:1px solid #0003;padding:3px 9px;border-radius:18px}
+.postEntry .between button{flex:none;padding-right:0}
+.postEntry p{font-size:1.05rem;line-height:1.82;letter-spacing:.024em;color:#000;white-space:pre-wrap;margin:9px 0 12px}
+.postEntry .postContinue,.postEntry .postRelated{background:none;font-size:.842rem;padding:5px 0;
+  gap:6px;justify-content:flex-start;box-shadow:none;color:#000;font-weight:440;text-align:left;white-space:normal}
+.postEntry .postContinue{border:1px dashed #0004;width:100%;justify-content:center;min-height:54px;border-radius:14px;margin:8px 0}
+.postPhotos,.postPictures.hasPhotos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:11px 0}
+.postPhotos.n1{grid-template-columns:1fr}
+.postPhotos.n2,.postPhotos.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.postPhotos .postPhoto,.postPictures.hasPhotos>*{display:block;position:relative;min-height:0;padding:0;aspect-ratio:1;
+  width:100%;overflow:hidden;border-radius:12px;corner-shape:var(--corners);background:#fff;box-shadow:none}
+.postPhotos.n1 button.postPhoto{aspect-ratio:4/3;border-radius:18px}
+.postPictures img,.postPhoto img{height:100%;width:100%;object-fit:cover;display:block}
+.postFull img{display:block;width:100%;height:auto;max-height:60vh;max-height:60svh;object-fit:contain;border-radius:9px}
+.postFull small{display:block;text-align:center;margin-top:10px;font-size:.87rem}
+.postFields .placeRow input#postCity{padding-right:40px}
+.postFields{display:grid;grid-template-columns:minmax(0,1fr) minmax(151px,1fr);gap:10px}
+#postForm .postFields label{display:block;margin-top:0;min-width:0;font-size:.838rem}
+#postForm .postFields input{font-size:.94rem;padding-left:10px;max-width:100%;width:100%;min-width:0}
+.postChoices,.postMood{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:3px 0 15px}
+#postForm .postWriting{display:block;margin:10px 0}
+#postForm textarea{margin:0;font-size:1rem;line-height:1.7;min-height:104px;padding:12px 14px;font-weight:420}
+#postForm .postPictures{margin:12px 0 17px}
+#postForm .postPictures>button,#postForm .postPictures>span{width:100%;display:flex;min-height:56px;justify-content:center;
+  padding:6px;border:1px dashed #0005;border-radius:14px;background:none;box-shadow:none;color:#000;gap:7px;font-size:.875rem}
+.postPictures>div>.sq{position:absolute;right:3px;top:3px;background:#fff;min-width:32px;width:32px;min-height:32px;height:32px}
+#postForm .postMood button{min-height:37px;color:#000;background:#fff;border:1px solid #0002;font-size:.852rem;
+  box-shadow:none;padding:6px 13px;font-weight:460}
+#postForm .postMood button[aria-pressed=true]{background:#000;color:#fff;border-color:#000;font-weight:580}
+#postForm p.hint{font-size:.803rem;line-height:1.65}
+#postSubmit:not([hidden]),#postExit:not([hidden]){display:flex;gap:10px;align-items:center;width:100%;flex-wrap:wrap}
+#postSubmit[hidden],#postExit[hidden]{display:none}
+#postSubmit .primary{flex:1}
+#postExit p{flex-basis:100%;margin:0;font-size:.9rem;line-height:1.55;color:#000}
+body:not([data-big]) .chat .composer .shortcuts{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:7px}
+body:not([data-big]) .chat .shortcuts .pill{
+  width:100%;padding-inline:3px;min-width:0;font-size:clamp(.78rem,3.52vw,.905rem);gap:5px}
+body:not([data-big]) .chat .shortcuts .pill .ico{width:1.15em;height:1.15em}
+@media (max-width:360px){
+  #main .itinerary .days button{padding-inline:11px}
+  .chat .composer>small{font-size:.68rem}
+}
+@media (min-width:640px){.postGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:359px){
+  #top button.headAction{gap:4px;padding-inline:9px;font-size:.825rem}
+  .tripShelf button,.homePair button,.dailyInfo button,.dailyInfo button.plain.mini{gap:4px;font-size:.821rem}
+  .postShelf{padding-inline:12px}
+  .postShelf .postLink b{font-size:1.14rem}
+  .postInvite strong,.postShelf button.postBlack{padding-inline:9px;font-size:.805rem}
+  #main .postInvite{padding-inline:14px}
+  .postInvite small{font-size:.8rem}
+  .addHere .inline button{padding-inline:12px}
+  .dayStops .candidate{gap:5px}
+}
+body[data-big] .postFields{grid-template-columns:minmax(0,1fr)}
+body[data-big] .postInvite strong,body[data-big] #top .headAction{white-space:normal}
+body[data-big] .homePair button,body[data-big] .tripShelf button{flex-wrap:wrap}
+@media(prefers-reduced-motion:reduce){.quietFold summary .ico,#main .market .otherChannels summary .ico{transition:none}}

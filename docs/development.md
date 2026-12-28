@@ -34,6 +34,13 @@ Java 断言需先构建应用填充 Gradle 缓存，在 Windows 下指定本机 
 
 默认不执行网络报价测试。查价依赖可用库存和授权范围，MiMo 图片上传、第三方登录和结算均不是普通回归测试的前提。
 
+## 城市邮册的数据边界
+
+- `passport.js` 负责校验、城市分组、回忆与合并；`postbook.js` 管理视图、编辑草稿、照片回调、按键与返回栈；`postage.js` 用本机 Canvas 生成带齿孔、邮戳和日期的插画或照片邮票，保存时输出 1200 × 1392 的透明 PNG。
+- 旧 `xingjian-2` 备份不必迁移。可选的 `passport` 只保存用户确认的记忆，不读取订单、定位历史或剪贴板推断到访。JSON 不携带图像和本机文件引用。邮册与行程分开存放，移除关联行程不会抹去记忆。
+- `PostPhotos.java` 负责应用私有的主图和缩略图，使用受限的本机 WebView 图片路由。选图和导入通过暂存任务隔离，确认写入后才保留被引用的图片。ZIP 只识别首项 `journeys.json` 及其明确引用的 `photos/<id>.jpg`；先验证大小、文件名和引用，逐张重新编码，再分配新的 ID。导入不会把归档文件名当作文件系统路径。
+- 测试入口为 `tests/passport.test.cjs` 和 `tests/ui.cjs` 的「邮册」「精简操作」用例。发布前另用隔离的安卓设备验证旧版本覆盖、系统文件选择器、图片保存、应用重启和 ZIP 恢复。
+
 ## 第三方说明
 
 - [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs/layout) 的引入文件见 [vendor/LICENSE](../tools/glass/vendor/LICENSE)。React、UI SDK、图标等许可文本汇总于 [glass-notices.txt](../app/src/main/assets/glass-notices.txt)。

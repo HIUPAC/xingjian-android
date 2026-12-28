@@ -157,7 +157,7 @@ async function lookup(){
     spots=places.map(p=>({...unknown(p.name.slice(0,64),'amap'),city:(p.city||region).slice(0,32),poi:p.id,lat:p.lat,lng:p.lng,address:p.address,adcode:p.adcode,photo:p.photo||'',...(p.average>0?{average:p.average}:{})}));
     node.innerHTML=places.length?(target?'':btn('showAll','地图查看前 10 处','map','mini tint'))+spots.map((s,j)=>`<div class="candidate">
       <span id="pic${j}" class="thumb">${icon('pin')}</span><button class="expand link" data-a="inspect" data-i="${j}"><b>${h(s.name)}</b><small>${h(s.city+' '+s.address)}</small>${s.average?'<small>高德人均参考 '+money(s.average)+'</small>':''}</button>
-      ${btn('choose',target?'确认':'加入','','mini tint',j)}</div>`).join(''):'<p>没有搜索到地点，试试其他关键词或清空城市。</p>';
+      ${btn('choose',target?'确认':tab==='detail'?'加到当天':'加入','','mini tint',j)}</div>`).join(''):'<p>没有搜索到地点，试试其他关键词或清空城市。</p>';
   }catch(e){if(mark===mapJob)node.innerHTML=`<p>${h(e.message)}</p>${btn('mapKey','检查高德配置','settings','mini tint')}`;}
 }
 function pick(s){
@@ -263,12 +263,28 @@ function mapActions(a,i){
     case 'mapKey':return Host.mapSettings();
     case 'getKey':return Host.amapPage(true);
     case 'amapWeb':return Host.browseMap('');
-    case 'search':case 'add':return searchSheet();
+    case 'search':return searchSheet();
+    case 'add':{
+      const value=$('quickStop')?val('quickStop'):'';
+      requireThat(quickNames(value).length<=1&&value.length<=64,'高德一次搜一个地名。多站可点「加入」一起保存。');
+      searchSheet(value);
+      if(value&&Host.hasMap())return lookup();
+      $('query').focus();return;
+    }
     case 'region':return show('搜索范围',input('newRegion','城市，留空搜索全国',searchCity,32),okBtn('setRegion','确定'));
     case 'setRegion':searchCity=val('newRegion');close();render();return searchSheet('','',searchCity);
     case 'lookup':return lookup();
     case 'external':requireThat(val('query'),'请填写地点名称');return Host.map(val('region')+' '+val('query'));
-    case 'choose':return target?matchPOI(spots[i]):pick(spots[i]);
+    case 'choose':{
+      const point=spots[i];
+      if(target)return matchPOI(point);
+      if(tab==='detail'&&trip()&&point){
+        requireThat(!draft().stops.some(p=>sameSpot(p,point)),'当天已经加入这个地点。');
+        const full=draft().stops.filter(s=>s.selected).length>=8;
+        return edit(q=>append(q,point),full?'已加入候选，勾选后再排路线':'已加入第 '+(db.day+1)+' 天');
+      }
+      return pick(point);
+    }
     case 'inspect':return inspect(spots[i]);
     case 'favs':return show('我的收藏',db.favorites.map((s,k)=>row('fav',s.name,'heart',s.address||s.city,k)).join('')||'<p>还没有收藏地点。</p>',okBtn('search','搜索地点'));
     case 'fav':return inspect(db.favorites[i]);

@@ -27,7 +27,8 @@ import java.util.concurrent.*;
 
 public final class MainActivity extends Activity {
     private static final String ROOT = "https://appassets.androidplatform.net/";
-    private static final int OPEN = 1, SAVE = 2, PHOTO = 3, SPEECH = 4, HTML = 5, ICS = 6, TICKETS = 7, NOTIFICATIONS = 8, PRICES = 9, PORTRAIT = 10, LIMIT = 4 * 1024 * 1024;
+    private static final int OPEN = 1, SAVE = 2, PHOTO = 3, SPEECH = 4, HTML = 5, ICS = 6, TICKETS = 7, NOTIFICATIONS = 8, PRICES = 9, PORTRAIT = 10,
+            MEMORY_PHOTOS = 21, STAMP_PNG = 22, PORTABLE = 23, LIMIT = 4 * 1024 * 1024;
     static final Object FILE_LOCK = new Object();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     // Request state is changed on the UI thread. A queued worker rechecks its
@@ -42,6 +43,9 @@ public final class MainActivity extends Activity {
     private final ExecutorService vision = Executors.newSingleThreadExecutor();
     private OfferService offers;
     private LocalPortrait portrait;
+    private PostPhotos photos;
+    private String photoJob;
+    private int photoLimit;
     private BillCapture bills;
     private final WebFares publicPrices = new WebFares();
     private WayLocation way;
@@ -64,6 +68,8 @@ public final class MainActivity extends Activity {
         ai = new SecureMiMo(this);
         bills = new BillCapture(this,vision,network,ai,this::notifyPage,()->foreground);
         data = new AtomicFile(new File(getNoBackupFilesDir(), "journeys.json"));
+        photos = new PostPhotos(this);
+        io.execute(() -> {synchronized(FILE_LOCK){photos.sweep(data);}});
         amap = new SecureMiMo(this, true);
         way = new WayLocation(this,amap,network,this::notifyPage);
         FrameLayout frame = chrome = new FrameLayout(this);
@@ -114,14 +120,18 @@ public final class MainActivity extends Activity {
                 String url = r.getUrl().toString();
                 if (url.startsWith(ROOT) && r.getMethod().equals("GET")) {
                     String name = url.substring(ROOT.length());
+                    if (!r.isForMainFrame() && name.startsWith("memory/")) {
+                        WebResourceResponse photo=photos.image(name);
+                        if(photo!=null)return photo;
+                    }
                     String mime = switch (name) {
                         case "index.html" -> "text/html";
-                        case "app.css", "weekend.css", "ledger.css", "cashbook.css", "changes.css", "sunrise.css", "journey.css", "local.css", "glass-base.css", "glass.css", "folio.css" -> "text/css";
+                        case "app.css", "weekend.css", "ledger.css", "cashbook.css", "changes.css", "sunrise.css", "journey.css", "local.css", "glass-base.css", "glass.css", "folio.css", "postbook.css" -> "text/css";
                         case "coast.png", "postcards.png", "camp.png", "beacon.png" -> "image/png";
                         case "sun.svg" -> "image/svg+xml";
                         case "song.woff2", "fang.woff2", "wenkai.woff2" -> "font/woff2";
                         case "planner.js", "maps.js", "assistant.js", "imports.js", "views.js", "atlas.js",
-                                "areas.js", "regions.js", "portrait.js", "app.js", "store.js", "icons.js", "weekend.js", "ledger.js", "receipts.js", "cashbook.js", "changes.js",
+                                "areas.js", "regions.js", "portrait.js", "passport.js", "postage.js", "postbook.js", "app.js", "store.js", "icons.js", "weekend.js", "ledger.js", "receipts.js", "cashbook.js", "changes.js",
                                 "tickets.js", "orders.js", "reminders.js", "advisor.js", "fares.js", "quotes.js", "rates.js", "inventory.js", "bookings.js", "live.js", "mix.js", "market.js",
                                 "guidance.js", "motion.js", "glass-kit.js", "glass.js" -> "application/javascript";
                         default -> null;
@@ -316,7 +326,7 @@ public final class MainActivity extends Activity {
     private void open(Intent intent, int code, String export) {
         externalAction(() -> {
             try {
-                if (code == SAVE || code == ICS) {
+                if (code == SAVE || code == ICS || code == STAMP_PNG || code == PORTABLE) {
                     if (pendingExport != null) {toast("请先完成当前的文件保存。"); return;}
                     pendingExport = export;
                     pendingExportCode = code;
@@ -324,7 +334,7 @@ public final class MainActivity extends Activity {
                 if (code == 0) startActivity(intent);
                 else startActivityForResult(intent, code);
             } catch (ActivityNotFoundException | SecurityException e) {
-                if (code == SAVE || code == ICS) {pendingExport = null; pendingExportCode = 0;}
+                if (code == SAVE || code == ICS || code == STAMP_PNG || code == PORTABLE) {pendingExport = null; pendingExportCode = 0;}
                 if (code == PRICES) notifyPage("priceCancel","");
                 toast(Intent.ACTION_INSERT.equals(intent.getAction())
                         ? "未找到可编辑的系统日历，请改为保存 .ics 文件。"
@@ -538,6 +548,43 @@ public final class MainActivity extends Activity {
                     .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,
                         new String[]{"text/html","application/xhtml+xml","text/plain"}),HTML);
         }
+        @JavascriptInterface public void pickPostPhotos(String job,int limit) {
+            if (job==null || !job.matches("[a-z0-9_]{1,80}") || limit<1 || limit>9) return;
+            externalAction(() -> {
+                if(photoJob!=null){notifyPage("postPhotos",job+"|busy");return;}
+                photoJob=job;
+                photoLimit=limit;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,limit>1)
+                            .putExtra(Intent.EXTRA_LOCAL_ONLY,true),MEMORY_PHOTOS);
+                } catch (SecurityException | ActivityNotFoundException e) {
+                    photoJob=null;
+                    notifyPage("postPhotos",job+"|error");
+                }
+            });
+        }
+        @JavascriptInterface public void releasePostPhotos(String job) {
+            if(job==null||!job.matches("[a-z0-9_]{1,80}"))return;
+            // Queue behind decoding, so late callbacks cannot leave staged images behind.
+            vision.execute(()->{ synchronized(FILE_LOCK){photos.release(job,data);} });
+        }
+        @JavascriptInterface public void savePostcard(String png) {
+            if(png==null||!png.startsWith("iVBORw0KGgo")||png.length()>7*1024*1024){
+                toast("未能生成邮票图片，请缩小照片后重试。");return;
+            }
+            open(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/png").putExtra(Intent.EXTRA_TITLE,"行笺-城市邮票.png"),STAMP_PNG,png);
+        }
+        @JavascriptInterface public void exportPortable() {
+            try {
+                String raw;
+                synchronized(FILE_LOCK){raw=read(data.openRead());}
+                open(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/zip").putExtra(Intent.EXTRA_TITLE,"行笺-行程与照片.zip"),PORTABLE,raw);
+            } catch(Exception unavailable){toast("无法读取本机记录，请重新打开行笺。");}
+        }
         @JavascriptInterface public String portrait() { return portrait.current(); }
         @JavascriptInterface public boolean setPortrait(boolean useDefault) {
             return portrait.commit(useDefault);
@@ -594,9 +641,14 @@ public final class MainActivity extends Activity {
                 FileOutputStream out = null;
                 try {
                     byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
-                    if (bytes.length > LIMIT || new JSONObject(raw).getLong("rev") != revision+1) return false;
+                    if (bytes.length > LIMIT) return false;
+                    JSONObject next=new JSONObject(raw);
+                    if(next.getLong("rev") != revision+1)return false;
+                    java.util.Set<String> before=java.util.Collections.emptySet(),after=PostPhotos.refs(next);
                     if (data.getBaseFile().exists()) {
-                        if (new JSONObject(read(data.openRead())).getLong("rev") != revision) return false;
+                        JSONObject previous=new JSONObject(read(data.openRead()));
+                        if (previous.getLong("rev") != revision) return false;
+                        before=PostPhotos.refs(previous);
                     } else if (revision != 0) return false;
                     out = data.startWrite();
                     out.write(bytes);
@@ -604,6 +656,7 @@ public final class MainActivity extends Activity {
                     out = null;
                     if (!raw.equals(read(data.openRead()))) return false;
                     revision++;
+                    photos.afterCommit(before,after);
                     TripAlerts.refresh(MainActivity.this);
                     return true;
                 } catch (Exception e) {
@@ -773,8 +826,53 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void receiveMemories(int result,Intent intent){
+        String job=photoJob;
+        int limit=photoLimit;
+        photoJob=null;
+        if(job==null)return;
+        if(result!=RESULT_OK||intent==null){notifyPage("postPhotos",job+"|cancel");return;}
+        java.util.Set<Uri> uris=new java.util.LinkedHashSet<>();
+        ClipData clips=intent.getClipData();
+        if(clips!=null){
+            if(clips.getItemCount()>limit){notifyPage("postPhotos",job+"|limit");return;}
+            for(int i=0;i<clips.getItemCount();i++)uris.add(clips.getItemAt(i).getUri());
+        } else if(intent.getData()!=null)uris.add(intent.getData());
+        if(uris.isEmpty()){notifyPage("postPhotos",job+"|error");return;}
+        notifyPage("postPhotos",job+"|reading");
+        vision.execute(()->{
+            ArrayList<String> ids=new ArrayList<>();
+            for(Uri uri:uris){
+                if(Thread.currentThread().isInterrupted())break;
+                try{
+                    if(uri!=null)ids.add(photos.add(job,LocalPortrait.sourceBytes(this,uri)));
+                }catch(Exception | OutOfMemoryError badPhoto){/* keep the remaining selected photos */}
+            }
+            notifyPage("postPhotos",job+"|"+(ids.isEmpty()?"error":ids.size()==uris.size()?"ok":"part")
+                    +"|"+String.join(",",ids));
+        });
+    }
+
+    private void restoreJournal(Uri uri) {
+        String job=PostPhotos.uid();
+        try(BufferedInputStream source=new BufferedInputStream(getContentResolver().openInputStream(uri))){
+            source.mark(4);
+            int p=source.read(),k=source.read();
+            source.reset();
+            if(p=='P'&&k=='K'){
+                toast("正在检查备份和照片…");
+                String raw=photos.restore(job,source);
+                notifyPage("postArchive",job+"|"+raw);
+            } else notifyPage("import",read(source));
+        }catch(Exception | OutOfMemoryError failed){
+            synchronized(FILE_LOCK){photos.release(job,data);}
+            toast("无法读取备份，请选择行笺导出的 JSON 或含照片的 ZIP。");
+        }
+    }
+
     @Override protected void onActivityResult(int code, int result, Intent intent) {
         super.onActivityResult(code,result,intent);
+        if(code==MEMORY_PHOTOS){receiveMemories(result,intent);return;}
         if(bills.result(code,result,intent))return;
         if (code == SPEECH) {
             if (result == RESULT_OK && intent != null) {
@@ -830,7 +928,18 @@ public final class MainActivity extends Activity {
         }
         io.execute(() -> {
             try {
-                if (code == OPEN) notifyPage("import",read(getContentResolver().openInputStream(uri)));
+                if (code == OPEN) restoreJournal(uri);
+                else if (code == PORTABLE || code == STAMP_PNG) {
+                    if(content==null){toast("请重新选择要导出的内容。");return;}
+                    try (OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
+                        if(out==null)throw new IOException();
+                        if(code==PORTABLE)photos.exportTo(content,out);
+                        else out.write(android.util.Base64.decode(content,android.util.Base64.NO_WRAP));
+                    } catch(Exception | OutOfMemoryError failed){
+                        toast(code==PORTABLE?"备份未完成，请检查照片与剩余空间，勿使用残缺文件。":"未能保存邮票，请换个位置重试。");return;
+                    }
+                    toast(code==PORTABLE?"已导出行程与邮册照片，请妥善保管。":"城市邮票已保存为 PNG");
+                }
                 else if ((code == SAVE || code == ICS) && content != null) {
                     try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
                         if (out == null) throw new IOException();

@@ -1,8 +1,9 @@
 'use strict';
 const face=()=>'<img class="face" src="sun.svg" alt="">';
 const brand=()=>`<div class="brand">${face()}<strong>行笺</strong></div>`;
-const bell=()=>iconBtn('inbox','bell','','出行提醒');
-const mode=(a,v,ic,k='')=>`<label class="modeOption">${btn(a,'',ic,'modeButton inkPress',k,v)}<span>${h(v)}</span></label>`;
+const bell=()=>btn('inbox','提醒','bell','headAction','','出行提醒');
+const toolsButton=()=>btn('tripTools','更多','more','headAction','','更多行程工具');
+const mode=(a,v,ic,k='')=>btn(a,'<span>'+h(v)+'</span>',ic,'modeOption priceShortcut',k,v);
 function render(reset=false){
   const t=trip();
   if(!t&&['bag','detail','ledger'].includes(tab))tab='plan';
@@ -13,13 +14,13 @@ function render(reset=false){
   document.body.dataset.page=tab;
   Host.theme(tab);
   $('top').hidden=chat||explore;
-  $('top').innerHTML=chat||explore?'':home?`${brand()}<div class="actions">${bell()}${t?btn('new','新建','plus','topCreate'):iconBtn('library','folder','','行程管理')}</div>`:
-    mine?`<strong>我的</strong><div class="actions">${bell()}${iconBtn('settings','settings','','设置')}</div>`:
-    orders?`<strong>我的订单</strong><div class="actions">${bell()}${iconBtn('fareMenu','external','','订单与平台')}</div>`:
-    `${iconBtn('back','back','','返回')}<b>${({market:'查价比选',guide:'位置与步行',weekend:tab==='weekend'?Week.heading():'',ledger:'同行与订单',settings:'设置与备份',inbox:'提醒中心',detail:'行程日历',bag:'旅行行囊'})[tab]||''}</b>${tab==='detail'?iconBtn('library','folder','','我的行程'):tab==='market'?iconBtn('mkNotebook','receipt','','我的报价'):tab==='inbox'?iconBtn('ntSettings','settings','','提醒设置'):'<span class="sq" aria-hidden="true"></span>'}`;
+  $('top').innerHTML=chat||explore?'':home?`${brand()}<div class="actions">${bell()}${t?btn('new','新建','plus','topCreate'):''}</div>`:
+    mine?`<strong>我的</strong><div class="actions">${btn('settings','设置','settings','headAction')}</div>`:
+    orders?`<strong>我的订单</strong><div class="actions">${btn('fareMenu','平台订单','external','headAction')}</div>`:
+    `${iconBtn('back','back','','返回')}<b>${({postAlbum:'城市邮册',postCity:'城市记忆',market:'查价比选',guide:'位置与步行',weekend:tab==='weekend'?Week.heading():'',ledger:'同行与订单',settings:'设置与备份',inbox:'提醒中心',detail:'行程日历',bag:'旅行行囊'})[tab]||''}</b>${tab==='postAlbum'?btn('postNew','记录','plus','headAction','','记录到访城市'):tab==='postCity'?btn('postDownload','存为图片','download','headAction','','保存邮票为图片'):tab==='detail'?toolsButton():tab==='market'?iconBtn('mkNotebook','receipt','','我的报价'):tab==='inbox'?iconBtn('ntSettings','settings','','提醒设置'):'<span class="sq" aria-hidden="true"></span>'}`;
   $('nav').hidden=!(explore||home||mine||orders);
   LiquidTabs.update(tab);
-  $('main').innerHTML=tab==='market'?Market.view():tab==='guide'?Guidance.view():tab==='weekend'?Week.view():tab==='ledger'?Ledger.view():home?landing():mine?profile():explore?explorer():chat?chatView():orders?Orders.view():tab==='inbox'?Reminders.view():tab==='bag'?bag():tab==='settings'?settings():dashboard();
+  $('main').innerHTML=tab==='postCity'?Postbook.cityPage():tab==='postAlbum'?Postbook.album():tab==='market'?Market.view():tab==='guide'?Guidance.view():tab==='weekend'?Week.view():tab==='ledger'?Ledger.view():home?landing():mine?profile():explore?explorer():chat?chatView():orders?Orders.view():tab==='inbox'?Reminders.view():tab==='bag'?bag():tab==='settings'?settings():dashboard();
   if($('days')){
     const a=$('days').querySelector('.on');
     if(a)$('days').scrollLeft=a.offsetLeft-$('days').offsetLeft-38;
@@ -28,6 +29,7 @@ function render(reset=false){
   if(chat)chatEnd();
   if(reset)window.scrollTo(0,0);
   Motion.render(before);
+  Postbook.paint();
 }
 function landing(){
   const t=trip(),all=db.trips.filter(t=>!t.trash);
@@ -43,39 +45,39 @@ function landing(){
     `<time class="boardingDate">${icon('date',16)} ${pretty(today)}</time>
       <h1>下一站，去哪儿？</h1>
       ${btn('new','新建行程','plus','heroButton')}`;
-  return `<section class="landing folio ${t?'hasTrips':''}">
+  const others=all.filter(x=>x!==t).sort((a,b)=>b.date.localeCompare(a.date));
+  const visit=t&&Postbook.tripLink(t);
+  const tools=t?btn('expenseQuick','随手记账','receipt','homeAction')+(visit||btn('bag','行李清单','bag','homeAction')):
+      btn('paste','导入攻略','link','homeAction')+btn('createAI','让 AI 规划','spark','homeAction');
+  return `<section class="landing folio calm ${t?'hasTrips':''}">
     <section class="boarding"><div class="exposure" aria-hidden="true"></div><div class="headlines">${content}</div></section>
+    <div class="homePair">${tools}</div>
     ${next?`<button data-a="inbox" class="todayBar">${icon('bellRing',17)}<span class="expand">${h(next.label)} · ${h(next.date.slice(5))} ${h(next.time)}</span>${icon('chevron',15)}</button>`:''}
+    ${others.length?`<div class="between sectHead"><h2>其他行程</h2>${btn('library','全部行程','chevron','plain mini')}</div>
+      <div class="menu tripList">${others.slice(0,2).map(x=>`<button data-a="switch" data-i="${x.uid}" class="row">
+        <span class="dateStamp"><small>${+x.date.slice(5,7)} 月</small><b>${x.date.slice(8)}</b></span>
+        <span class="expand"><b>${h(x.name)}</b><small>${h(x.city)} · ${x.days.length} 天 · ${total(x)} 个地点</small></span>${icon('chevron',16)}</button>`).join('')}</div>`:''}
     <section class="departure">
-      <div class="between spread"><h2>出行比价</h2>${btn('mkOpen','组合预算','layers','inkPress tint mini','bundle')}</div>
+      <div class="between spread"><h2>出行比价</h2>${btn('mkOpen','算整趟花费'+icon('chevron',15),'','plain mini','bundle')}</div>
       ${Market.categories()}
     </section>
     ${Week.banner()}
-    <div class="between spread"><h2>常用工具</h2>${btn('inbox','提醒','bell','plain mini')}</div>
-    <div class="flatTools">
-     ${btn('ordScan','识别订单','scan','light inkPress')+btn('paste','导入攻略','link','light inkPress')+btn('advOpen','行程调整','spark','light inkPress')+btn('fareMenu','平台订单','orders','light inkPress')}
-    </div>
-    <div class="between sectHead"><h2>我的行程 ${all.length?'<span>'+all.length+'</span>':''}</h2>${all.length?btn('library','管理','folder','plain mini'):btn('createAI','让 AI 来规划','spark','plain mini')}</div>
-    ${all.length?`<div class="card menu tripList">${all.slice().sort((a,b)=>Number(b.uid===db.active)-Number(a.uid===db.active)||b.date.localeCompare(a.date)).map(x=>`<button data-a="switch" data-i="${x.uid}" class="row">
-        <span class="dateStamp"><small>${+x.date.slice(5,7)} 月</small><b>${x.date.slice(8)}</b></span>
-        <span class="expand"><b>${h(x.name)}</b>${t.uid===x.uid?'<em>当前</em>':''}<small>${h(x.city)} · ${x.days.length} 天 · ${total(x)} 个地点 · ${(x.orders||[]).length} 笔订单</small></span>${icon('chevron',16)}</button>`).join('')}</div>`:
-      `<button class="startNote" data-a="paste"><span class="tileIcon">${icon('paste',26)}</span><span class="expand"><b>已有攻略，直接导入</b><small>截图、链接或聊天文字都可以</small></span>${icon('arrow',18)}</button>`}
-    <div class="card menu">${row('inbox','出行提醒','bell',Reminders.description(reminders))}${t?row('expenseQuick','随手记账','coin','拍照识别、导入账单，或与同伴分账'):''}</div>
   </section>`;
 }
 function profile(){
   const list=db.trips.filter(t=>!t.trash),notes=list.filter(t=>t.notes).length;
-  return `<section class="profile">
+  return `<section class="profile quietMe">
     <section class="membership">
       <button class="account" data-a="account"><span class="profileSun">${Portrait.circle()}</span><span class="expand"><b>${h(db.profile.name)}</b>
-        <small>${h(db.profile.region||db.profile.origin||db.profile.taste||'设置头像与旅行偏好')}</small></span>${icon('edit',18)}</button>
-      <button class="myStats" data-a="stories">${[[list.length,'行程'],[new Set(list.map(t=>t.city)).size,'目的地'],[notes,'手记']].map(([n,name])=>`<span><b>${n}</b>${name}</span>`).join('')}</button>
+        <small>${h(db.profile.region||db.profile.origin||'编辑头像与旅行偏好')}</small></span>${icon('chevron',17)}</button>
     </section>
-    <div class="vaultTools">${row('mkNotebook','我的报价','receipt',(db.rateBook||[]).length+' 条手填价格','saved')}${row('mkAccount','途牛查价','shield',Market.state()==='off'?'手机授权':'管理授权')}</div>
-    <h3>旅行收纳</h3>
-    <div class="card menu">${row('library','全部行程','folder','查看、切换和整理')+row('railApp','铁路 12306','train','打开 12306，核对车次和购票')+row('rideDidi','滴滴打车','car','在滴滴确认上下车点')+row('favs','收藏地点','heart',db.favorites.length+' 处收藏')+row('expenseQuick','我的账本','receipt','记账、识别票据和查看支出')+row('bag','我的行囊','bag','准备清单、账本与手记')+row('paste','攻略收集','link','截图、文本与链接')}</div>
-    <h3>服务与数据</h3>
-    <div class="card menu">${row('inbox','出行提醒','bell',Reminders.description(Reminders.state()))+row('settings','设置与备份','settings','地图、模型、备份与回收站')}</div>
+    ${Postbook.feature()}
+    <div class="menu kept">
+      ${row('library','我的行程','folder','')+row('favs','收藏地点','heart','')+(list.length?row('expenseQuick','旅行账本','receipt',''): '')+
+        (notes?row('stories','行程手记','note',notes+' 篇随笔'):'')+row('mkNotebook','手填报价','tag','','saved')}
+    </div>
+    <details class="quietFold" id="rideOptions"><summary>出行服务<span>12306、滴滴</span>${icon('down',17)}</summary>
+    <div class="menu">${row('railApp','铁路 12306','train','去 12306 查车票或购票')+row('rideDidi','滴滴打车','car','在滴滴确认上下车点')+row('mkAccount','途牛查价','shield','连接或管理查询授权')}</div></details>
   </section>`;
 }
 function settings(){
@@ -83,42 +85,58 @@ function settings(){
     <div class="card menu">${row('typeSettings','字体与动效','type',Appearance.label()+' · 底栏玻璃效果')}${row('ntSettings','后台提醒','bell',Reminders.description(Reminders.state()))}
     ${row('mapKey','高德地图','map',Host.hasMap()?'已配置 · 地图、地点、路线与天气':'配置 Web 服务 Key')}
     ${row('mkAccount','途牛查价','layers','手机授权、查询限制与断开连接')+row('key','小米 MiMo','spark',configHint())}</div>
-    <div class="card menu">${row('export','导出本机备份','download','含行程、同伴、订单、账目与对话，不含密钥')+row('restore','从备份导入','folder','合并为新副本')+row('trash','回收站','delete',db.trips.filter(t=>t.trash).length+' 个行程')}</div>
-    <div class="card"><h3>隐私与联网</h3><p>行程、订单、账目和手填报价保存在手机上。导出备份是明文，含个人资料和手填报价，请妥善保管。头像只存于本机，不随备份导出。</p>
+    <div class="card menu">${row('export','导出本机备份','download','行程、账本、对话与城市邮册')+row('restore','从备份导入','folder','选择 JSON 或含照片的 ZIP')+row('trash','回收站','delete',db.trips.filter(t=>t.trash).length+' 个行程')}</div>
+    <details class="quietFold"><summary>隐私与联网${icon('down',17)}</summary>
+      <p>城市邮册保存在本机，不包含原图路径或精确定位。照片按最长边 1600 像素压缩，去除原始元数据。文字备份不含照片；换机前请导出含照片的 ZIP。卸载会清除本机记录。</p><p>行程、订单、账目和手填报价保存在手机上。导出备份是明文，含个人资料和手填报价，请妥善保管。头像只存于本机，不随备份导出。</p>
       <p>订单和账单默认由本机 ML Kit 识别，原图不进备份。只有在账本中预览并明确同意后，才将所选的一张压缩图片（含未遮挡的信息）发给小米 MiMo；文件导入不读取支付账户。识别组件可能联网发送使用与性能指标。打开第三方平台后，由你核对价格和确认支付。</p>
       <p>发送对话时，问题、最近 6 条对话、旅行偏好和关联行程会发给小米 MiMo。攻略提取使用文字和城市。行程调整按页面所示发送当日资料。请求可能计费。</p>
       <p>本机输入的密钥加密保存。地图与预报直连高德。开启天气提醒后会联网查询临近出发的城市，关闭后清除天气缓存。</p>
       <p>综合查价会按所选品类向途牛（如已连接）、同程、Kiwi.com、Brek、JTR 发送必要的城市、日期、人数、儿童年龄和商品条件；外币参考价使用欧洲央行汇率。网页查价会读取同程公开页，查票种还会向去哪儿发送景区名。核对规格和预订时会打开对应平台的商品页。不会使用浏览器现有登录信息抓取报价。</p>
       <p>途牛查价通过本机浏览器授权，所选出行条件发给途牛。只有选择 MiMo 比较后才发送去标识化报价、日期和人数等。行笺不代下单、退订或支付。</p>
       <p>地区联想在本机完成。点「高德核对」才会将所填地址发给高德核对地区。高德定位仅在你开启时使用。坐标发送给高德进行转换和地址解析，步行引导期间会更新位置。切到后台停止，不写入备份和对话。</p>
-      ${btn('getKey','高德 Key 申请说明','external','plain mini')}</div>
-    <div class="about">${face()} 行笺　6.0.0</div></section>`;
+      ${btn('getKey','高德 Key 申请说明','external','plain mini')}</details>
+    <div class="about">${face()} 行笺　6.1.0</div></section>`;
 }
 function dashboard(){
   const t=trip(),d=day(),q=d.draft,p=current(),out=d.dirty?null:p?.plan;
   const wx=Changes.cached(),sky=wx&&Changes.forecastFor(wx,date(db.day)).row;
-  return `<section class="column"><div class="planTitle">
-    <div class="overline">${icon('pin',14)} ${h(t.region||t.city)}　·　${t.days.length} 天</div>
-    <button class="coverTitle" data-a="rename">${h(t.name)} ${icon('edit',17)}</button>
-    <div class="hint">${pretty(t.date)} 起　·　${h(t.date.slice(0,4))} 年</div></div>
-    <div class="modeRow dayModes">${mode('ordScan','识别订单','scan')+mode('paste','导入攻略','link')+mode('bag','旅行行囊','bag')+mode('ai','问 AI','assistant')}</div>
+  return `<section class="column itinerary">
+    <div class="planTitle">
+      <div class="overline">${icon('pin',14)} ${h(t.region||t.city)}　·　${t.days.length} 天</div>
+      <button class="coverTitle" data-a="rename" aria-label="修改行程：${h(t.name)}">${h(t.name)} ${icon('edit',16)}</button>
+      <div class="hint">${pretty(t.date)} 出发</div>
+    </div>
     ${dayTabs()}
-    <div class="dayPanel"><button data-a="chgWeather" class="dayWeather">${icon('cloud',21)}<span class="expand"><b>${sky?h(sky.dayWeather+' '+sky.dayTemp+'° / '+sky.nightTemp+'°'):'查看天气'}</b><small>${sky?h(wx.city+' · 高德预报'):h(pretty(date(db.day)))}</small></span></button>
-      ${btn('advOpen','AI 调整','spark','mini tint')}</div>
-    <div class="wkDayActions">${btn('chgOpen','临时变更','route','plain mini')+btn('inbox','提醒','bell','plain mini')+btn('wkCalendar','日历','date','plain mini')}</div>
+    <div class="dailyInfo">
+      <button data-a="chgWeather">${icon('cloud',18)}${sky?h(sky.dayWeather+' '+sky.dayTemp+'° / '+sky.nightTemp+'°'):'查看天气'}</button>
+      ${btn('advOpen','AI 调整行程','spark','plain mini')}
+    </div>
     ${Orders.daily(t,date(db.day))}
-    <div class="card planCard">
-    <div class="between"><h2>${d.dirty?'当日地点':'当日路线'}</h2>${btn('params','时间与交通','settings','mini tint')}</div>
-    <div class="sub">${h(q.start)} ${h(q.origin||'首站')} 出发　${h(q.end)} 前结束 · ${modeNames[q.mode]}</div>
+    <section class="planCard agenda">
+    <div class="between"><h2>${out?'当天路线':q.stops.length?'当天地点':'今天想去哪儿？'}</h2>${btn('params','时间与交通','clock','mini plain')}</div>
+    ${q.scheduled||q.stops.length||out?`<div class="sub">${h(q.start)} ${h(q.origin||'出发')}　–　${h(q.end)} ${h(q.destination||'结束')}　·　${modeNames[q.mode]}</div>`:''}
     ${out?stats(out)+timeline(q,out)+skipped(q,out)+`<div class="duo">${btn('adjust','调整路线','edit','tint grow')+btn('share','分享行程','share','primary grow')}</div>
     <p class="hint">已保存 v${p.v} · ${stamp(p.ts)}<br>${notice(q,out)}</p>`:editor(q,p)}
-    </div>
-    <div class="card menu">${row('ldOpen','同伴与订单','person',(t.members||[]).length+' 位同行人 · '+(t.orders||[]).length+' 笔订单')+row('ldMoney','一起分账','scale',t.expenses.length+' 笔支出 · 查看分摊与垫付')+row('mkOpen','比较出行预算','layers','用本次日期和人数查途牛组合报价','bundle')+row('wkSites','其他平台与订单','external','火车、机票、酒店和门票')+row('wkBrief','分享草稿','share','核对内容后再选择分享对象')}</div>
-    <div class="card menu">${row('routing','高德路线规划','route','匹配地点、逐段查询用时和路线')+row('dayMap','在地图上查看','map','查看已确认位置的地点')+row('history','历史版本','history',p?'最近保存于 '+stamp(p.ts):'还没有正式版本')}</div>
+    </section>
+    ${Postbook.tripLink(t,'inDay')}
+    <div class="tripShelf">${btn('ordScan','识别订单','scan')+btn('expenseQuick','记账','receipt')+btn('bag','清单','bag')}</div>
   </section>`;
+}
+function tripTools(){
+  const t=trip(),p=current();
+  show('行程工具',`<section id="tripTools"><h3>安排旅程</h3><div class="menu">
+    ${row('chgOpen','处理临时变更','clock','晚点、改期或取消后的安排')+row('inbox','出行提醒','bell')+
+    row('wkCalendar','添加到日历','date')+row('history','路线历史','history',p?'最近保存于 '+stamp(p.ts):'查看保存过的路线')}</div>
+    <h3>出行途中</h3><div class="menu">
+    ${row('routing','高德路线规划','route','核对地点，获取分段用时')+row('dayMap','在地图上查看','map')+
+    row('ldOpen','同伴与订单','people')+row('ldMoney','同行分账','scale')+row('mkOpen','比较整趟花费','layers','','bundle')+row('wkSites','平台订单','external')}</div>
+    <h3>记录与分享</h3><div class="menu">
+    ${row('postNew','收集城市邮票','pin','中途去了其他城市？也可以记在这里。')+row('story','写行程手记','note','',t.uid)+row('wkBrief','分享行程草稿','share')+
+    row('ai','问 AI','assistant')+row('library','管理行程','folder')}</div></section>`);
 }
 function extraActions(a,i){
   switch(a){
+    case 'tripTools':return tripTools();
     case 'typeSettings':return Appearance.menu();
     case 'typeSave':return Appearance.save();
     case 'typeLegal':return Appearance.notices();
@@ -130,10 +148,10 @@ function extraActions(a,i){
     case 'saveProfile':return Portrait.save();
     case 'stories':return show('旅行手记',db.trips.filter(t=>!t.trash).map(t=>row('story',t.name,'edit',t.notes||'写下旅途见闻',t.uid)).join('')||'<p>创建旅行计划后，可在这里写手记。</p>',okBtn('new','新建行程'));
     case 'orderReminder':act(()=>{db.active=i;db.day=0;});return Ledger.action('ldOrders');
-    case 'story':case 'taskList':return act(()=>{db.active=i;db.day=0;bagTab=a==='story'?'memo':'tasks';tab='bag';},'',true,true);
+    case 'story':case 'taskList':bagFrom=tab;return act(()=>{if(db.active!==i)db.day=0;db.active=i;bagTab=a==='story'?'memo':'tasks';tab='bag';},'',true,true);
     case 'bag':case 'expenseQuick':
       if(!trip())return tripForm(true);
-      close();tab='bag';bagTab=a==='bag'?'tasks':'money';render(true);return;
+      close();if(tab!=='bag')bagFrom=tab;tab='bag';bagTab=a==='bag'?'tasks':'money';render(true);return;
     default:return mapActions(a,i);
   }
 }

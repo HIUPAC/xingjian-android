@@ -96,12 +96,17 @@ const Journal = (() => {
       if(n!==null) num(n,0,1439);
     }
   }
-  function parse(raw,external=false) {
+  function parse(raw,external=false,archive=false) {
     assert(typeof raw==='string'&&raw.length<=4194304);
     let x=JSON.parse(raw,(k,v)=>{
       assert(!['__proto__','prototype','constructor'].includes(k));return v;
     });
     if(x.format==='xingjian-1')x=migrate(x);
+    if(x.passport!==undefined){
+      Passport.validate(x.passport);
+      // An arbitrary JSON file must never point at pictures already on this phone.
+      if(external&&!archive)x.passport=Passport.portable(x.passport);
+    }
     if(x.outing!==undefined)Week.validate(x.outing);
     if(x.rateBook!==undefined)Rates.validate(x.rateBook);
     if(x.billTemplates!==undefined)Cashbook.validateTemplates(x.billTemplates);
