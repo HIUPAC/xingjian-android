@@ -95,7 +95,7 @@ final class AlbumEngine {
             for(AlbumRules.Shot p:g.shots)
                 ids.put(new JSONArray().put(p.id).put(p.theme).put(p.quality).put(p.hour));
             batches.put(new JSONObject().put("city",g.city).put("date",g.date)
-                    .put("stay",g.stayed).put("shots",ids));
+                    .put("stay",g.stayed).put("stationEdge",g.stationEdge).put("shots",ids));
         }
         return report("done").put("groups",batches).toString();
     }
@@ -188,7 +188,7 @@ final class AlbumEngine {
                 inc(r.reason);
                 // Only context-independent failures can be skipped on a second run.
                 // Filtering dates, excluding home, permission failures and read errors can change.
-                // Hub, movement and city exclusions are tied to the rules/atlas
+                // Hub changes are migrated in AlbumIndex. Other exclusions follow the atlas
                 // version in the key. A changed photo gets a new generation.
                 switch(r.reason){
                     case AlbumSource.GPS,AlbumSource.DATE,AlbumSource.LARGE,
@@ -295,7 +295,7 @@ final class AlbumEngine {
                 checkpoint();
                 int theme=label(reduced);
                 String key=photos.stage(id,src,orient,jpg);
-                shots.add(new AlbumRules.Shot(key,r.city,r.time,r.x,r.y,theme,sig.clarity));
+                shots.add(new AlbumRules.Shot(key,r.city,r.time,r.x,r.y,theme,sig.clarity,r.stationEdge));
                 matches.add(key,day,sec,r.raw,thumb,sig);
                 cache.signature(key,r.raw,thumb,sig);
                 cache.remember(r.row.key(),key);

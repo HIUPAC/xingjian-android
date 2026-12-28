@@ -40,7 +40,7 @@ const Lens=(()=>{
       </details>
       <details class="rollDetail"><summary>整理规则与隐私</summary>
         <p>只读取系统允许的本机图片。照片较多时建议接上电源，切到后台会暂停，返回后继续。下次点击整理时会优先跳过未变化的照片。</p>
-        <p>同城相距约 1.6 公里以内、间隔 15 分钟到 8 小时的不同照片，或邮册已有同城同日记录，才自动归档。略过已收录的交通枢纽、高速移动和明确的中转。照片可能来自他人，想先筛选可开启核对。</p>
+        <p>同城相距约 1.6 公里以内、间隔 15 分钟到 8 小时的不同照片，或邮册已有同城同日记录，才自动归档。过滤已知交通枢纽核心区、高速移动和明确中转。铁路站点外围的照片会单独列出，不自动收录。照片可能来自他人，想先筛选可开启核对。</p>
         <p>不需要实时定位。只保留去除原始元数据的照片副本、城市、日期和用于选图的粗略时段与画面特征。主题来自本机模型，可以关闭或更正。不会上传，也不会改动或删除相册原图。</p>
         <p>清除索引不删除已归档的记忆。要移除副本，请在城市页编辑或删除记忆。最多保留 ${Passport.MAX_PHOTOS} 张、3000 条记忆。</p>
         ${actions('Settings','管理系统权限','settings','plain full')+actions('Reset','清除扫描索引','eraser','plain full')}
@@ -70,7 +70,7 @@ const Lens=(()=>{
       ['检查照片',c.seen||0],['复用本机索引',c.cache],['已收录或重复', (c.duplicate||0)+(state.repeats||0)],
       ['其中画面近乎相同',c.similar],['没有可用的拍摄位置',c.gps],['缺少原始拍摄时间',c.date],
       ['不在日期范围',c.range],['排除的城市',c.home],['交通枢纽或高速移动',(c.hub||0)+(c.fast||0)],
-      ['有接续交通的中转',state.transfers],['城市归属不明确',c.area],['原图过大',c.large],
+      ['车站附近，需本人核对',state.edgeCount],['有接续交通的中转',state.transfers],['城市归属不明确',c.area],['原图过大',c.large],
       ['不支持或无法读取',c.failed],['本机模型看过',c.inferred],['识别出画面主题',c.tagged]
     ];
     return `${limit||state.skipped?`<p class="rollHint">${limit==='space'?'手机可用空间偏低，已提前停止。':'邮册容量不足，未能收录全部。请先备份并整理已有记忆。'}</p>`:''}
@@ -89,12 +89,14 @@ const Lens=(()=>{
     const list=state.groups;
     if(!list.length)return '';
     const start=list.some(g=>g.certain);
+    const hint=start?'已勾选有停留证据的分组。':list.some(g=>g.stationEdge)?
+      '车站附近或停留较短的照片不会自动加入。':'这些照片不足以判断停留。';
     return `<div class="rollQueue"><div class="between"><h2>${start?'核对照片':'到过这里吗？'}</h2>
       ${actions('All',list.every(g=>g.selected)?'取消全选':'全选','','plain mini')}</div>
-      <p>${start?'已勾选有停留证据的分组。':'这些照片不足以判断停留。'}勾选去过的日期，点照片可细选。</p>
+      <p>${hint}勾选去过的日期，点照片可细选。</p>
       <div id="rollRows">${list.slice(0,state.limit).map((g,i)=>`<div class="rollRow">
-        <label><input type="checkbox" data-roll="${i}" ${g.selected?'checked':''}><span><b>${h(g.city)}</b><small>${date(g.date)} · ${g.shots.length}${g.pool&&g.pool.length!==g.shots.length?"/"+g.pool.length:""} 张</small>${g.certain?'<small>有停留记录</small>':''}</span></label>
-        <button data-a="rollPick" data-i="${i}" aria-label="细选${h(g.city)}${g.date}的照片">${g.shots.slice(0,2).map(image).join('')}${icon('chevron',14)}</button>
+        <label><input type="checkbox" data-roll="${i}" ${g.selected?'checked':''}><span><b>${h(g.city)}</b><small>${date(g.date)} · ${g.shots.length}${g.pool&&g.pool.length!==g.shots.length?"/"+g.pool.length:""} 张</small>${g.stationEdge?'<small>车站附近，可能是中转</small>':g.certain?'<small>有停留记录</small>':''}</span></label>
+        <button data-a="rollPick" data-i="${i}" aria-label="细选${h(g.city)}${g.date}${g.stationEdge?'车站附近':''}的照片">${g.shots.slice(0,2).map(image).join('')}${icon('chevron',14)}</button>
       </div>`).join('')}</div>
       ${list.length>state.limit?actions('More','更多日期','down','plain full'):''}
       <div class="rollSave">${actions('Commit','存入所选照片','check')}</div></div>`;
@@ -197,6 +199,7 @@ const Lens=(()=>{
       const planned=Reel.plan(db,msg.groups,J.dateAt(),TravelMap.canonical);
       delete msg.groups;
       state.transfers=planned.transfers;state.repeats=planned.repeats;
+      state.edgeCount=planned.groups.reduce((n,g)=>n+(g.stationEdge?g.shots.length:0),0);
       state.groups=planned.groups.map(g=>({...g,selected:g.certain}));
       phase='result';
       if(!state.review)commit();

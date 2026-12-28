@@ -108,6 +108,7 @@ final class AlbumSource {
         final Row row;
         String reason="",city="",raw="";
         int orientation;
+        boolean stationEdge;
         double x,y;
         LocalDateTime time;
         FileInputStream stream;
@@ -154,12 +155,14 @@ final class AlbumSource {
             LocalDate date=r.time.toLocalDate();
             if(date.isBefore(options.start)||date.isAfter(options.end))return r.skip(RANGE);
             double error=e.getAttributeDouble(ExifInterface.TAG_GPS_H_POSITIONING_ERROR,20);
-            int code=atlas.match(r.x,r.y,error>0?error:20);
+            VisitAtlas.PhotoMatch place=atlas.photo(r.x,r.y,error>0?error:20);
+            int code=place.code();
             if(code==VisitAtlas.HUB)return r.skip(HUB);
             if(code<0)return r.skip(AREA);
             if(AlbumRules.passing(e.getAttributeDouble(ExifInterface.TAG_GPS_SPEED,0),
                     e.getAttribute(ExifInterface.TAG_GPS_SPEED_REF)))return r.skip(FAST);
             r.city=atlas.name(code);
+            r.stationEdge=place.stationEdge();
             if(r.city.equalsIgnoreCase(options.omit))return r.skip(HOME);
             r.orientation=e.getAttributeInt(ExifInterface.TAG_ORIENTATION,1);
             r.stream.getChannel().position(0);

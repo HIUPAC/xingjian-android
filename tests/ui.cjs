@@ -1835,6 +1835,24 @@ regression('相册回溯 · 授权后自动收录、按组核对、模型主题�
   await page.reload();assert.equal((await journal(page)).length,2);
 },{width:320,height:640});
 
+regression('相册回溯 · 车站外围独立列出，同城同日不自动混入，按组存入后仍能完整撤回',async({page,$,click,text})=>{
+  await albumBridge(page);await click('tab','mine');await click('rollOpen');await click('rollStart');
+  await page.evaluate(()=>albumReport({phase:'done',elapsed:400,model:'idle',counts:{seen:3,total:3},groups:[
+    {city:'南京',date:'2024-04-27',stay:false,stationEdge:true,shots:[['c'.repeat(32),0,80,2]]},
+    {city:'南京',date:'2024-04-27',stay:true,stationEdge:false,shots:[['a'.repeat(32),3,60,1],['b'.repeat(32),2,55,1]]}
+  ]}));
+  await text('.rollWins',/收下了 2 张/);await text('.rollRow',/车站附近，可能是中转/);
+  assert.equal(await $('[data-roll="0"]').isChecked(),false);
+  assert.equal(await $('[data-a=rollCommit]').isDisabled(),true);
+  await fitsScreen(page);
+  await $('#rollDetails summary').tap();await text('#rollDetails',/车站附近，需本人核对/);
+  await $('[data-roll="0"]').tap();await click('rollCommit');
+  const saved=await journal(page);
+  assert.equal(saved.length,1);assert.equal(saved[0].photos.length,3);assert.equal(saved[0].stationEdge,undefined);
+  await text('.rollWins',/新点亮 1 座/);
+  await click('rollUndo');await click('rollRevert');assert.deepEqual(await journal(page),[]);
+},{width:320,height:620});
+
 regression('相册回溯 · 拒绝、有限授权、排除城市、日期、复查、撤回与清缓存',async({page,$,click,fill,text})=>{
   await albumBridge(page);await click('tab','mine');await click('trailOpen');await click('rollOpen');
   await click('rollStart');

@@ -36,7 +36,12 @@ final class AlbumRules {
         final long seconds;
         final int hour,theme,quality;
         final double x,y;
+        final boolean stationEdge;
         Shot(String id,String city,LocalDateTime t,double lng,double lat,int theme,int quality){
+            this(id,city,t,lng,lat,theme,quality,false);
+        }
+        Shot(String id,String city,LocalDateTime t,double lng,double lat,int theme,int quality,boolean edge){
+            stationEdge=edge;
             this.id=id;this.city=city;this.date=t.toLocalDate().toString();hour=light(t.getHour());
             seconds=t.toEpochSecond(ZoneOffset.UTC); // ordering of camera wall times, not a UTC capture claim
             x=lng;y=lat;this.theme=theme;this.quality=quality;
@@ -45,8 +50,9 @@ final class AlbumRules {
     static final class Day {
         final String city,date;
         final List<Shot> shots=new ArrayList<>();
+        final boolean stationEdge;
         boolean stayed;
-        Day(Shot p){city=p.city;date=p.date;}
+        Day(Shot p){city=p.city;date=p.date;stationEdge=p.stationEdge;}
     }
     /**
      * Sliding [15 min, 8 h] time window per city. A cell spans at least the
@@ -57,8 +63,16 @@ final class AlbumRules {
      */
     static List<Day> group(List<Shot> photos) {
         Map<String,List<Shot>> cities=new LinkedHashMap<>();
-        for(Shot p:photos)cities.computeIfAbsent(p.city,k->new ArrayList<>()).add(p);
-        List<Day> all=new ArrayList<>();
+        // Never let a station-edge photo support a stay, even across midnight
+        // or alongside a legitimate visit to the same city on the same day.
+        Map<String,Day> review=new LinkedHashMap<>();
+        for(Shot p:photos){
+            if(p.stationEdge)
+                review.computeIfAbsent(p.city+p.date,k->new Day(p)).shots.add(p);
+            else cities.computeIfAbsent(p.city,k->new ArrayList<>()).add(p);
+        }
+        List<Day> all=new ArrayList<>(review.values());
+        for(Day d:all)d.shots.sort(Comparator.comparingLong(s->s.seconds));
         for(List<Shot> city:cities.values()){
             city.sort(Comparator.comparingLong(s->s.seconds));
             Map<String,Day> days=new LinkedHashMap<>();

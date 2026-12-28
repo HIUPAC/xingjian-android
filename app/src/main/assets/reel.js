@@ -120,7 +120,8 @@ const Reel=(()=>{
     for(const row of rows){
       if(!row||!P.dateOK(row.date)||row.date>today||typeof row.city!=='string'||
         !P.key(row.city)||row.city.length>32||/[\x00-\x1f\x7f]/.test(row.city)||
-        !Array.isArray(row.shots)||typeof row.stay!=='boolean')throw Error('有一组照片缺少有效的日期或城市。');
+        !Array.isArray(row.shots)||typeof row.stay!=='boolean'||
+        (row.stationEdge!==undefined&&typeof row.stationEdge!=='boolean'))throw Error('有一组照片缺少有效的日期或城市。');
       const k=canonical(row.city),name=names.get(k)||P.city(row.city),shots=[];
       const transfer=P.connection(db.trips,row.city,row.date,canonical);
       for(const p of row.shots){
@@ -132,9 +133,10 @@ const Reel=(()=>{
         shots.push(p);
       }
       if(!shots.length)continue;
-      const certain=row.stay||visits.has(k+'|'+row.date);
+      const stationEdge=row.stationEdge===true;
+      const certain=!stationEdge&&(row.stay||visits.has(k+'|'+row.date));
       names.set(k,name);
-      out.push({city:name,date:row.date,shots,certain});
+      out.push({city:name,date:row.date,shots,certain,stationEdge});
     }
     out.sort((a,b)=>Number(b.certain)-Number(a.certain)||b.date.localeCompare(a.date));
     return {groups:out,transfers,repeats};

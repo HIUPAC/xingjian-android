@@ -29,6 +29,16 @@ final class AlbumIndex implements AutoCloseable {
         try{
             db.execSQL("CREATE TABLE IF NOT EXISTS sources(k TEXT PRIMARY KEY NOT NULL, outcome TEXT NOT NULL) WITHOUT ROWID");
             db.execSQL("CREATE TABLE IF NOT EXISTS prints(pid TEXT PRIMARY KEY NOT NULL, raw TEXT NOT NULL, reduced TEXT NOT NULL, sig BLOB NOT NULL) WITHOUT ROWID");
+            // 6.3.0 treated the entire rail buffer as a hard exclusion. Recheck
+            // those negatives once, without decoding the rest of a large library.
+            if(db.getVersion()<1){
+                db.beginTransaction();
+                try{
+                    db.delete("sources","outcome=?",new String[]{AlbumSource.HUB});
+                    db.setVersion(1);
+                    db.setTransactionSuccessful();
+                }finally{db.endTransaction();}
+            }
             lookup=db.compileStatement("SELECT COALESCE((SELECT outcome FROM sources WHERE k=?),'')");
             source=db.compileStatement("INSERT OR REPLACE INTO sources(k,outcome) VALUES(?,?)");
             token=db.compileStatement("INSERT OR REPLACE INTO prints(pid,raw,reduced,sig) VALUES(?,?,?,?)");

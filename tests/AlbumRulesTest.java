@@ -52,6 +52,16 @@ public final class AlbumRulesTest {
         verify(midnight.get(0).date.equals("2024-03-01")&&midnight.get(1).date.equals("2024-02-29"));
         reference(List.of(p(0,179.998,62),p(1000,-179.999,62),p(1500,179.975,62)));
         reference(List.of(p(0,121,31),new Shot("a","苏州",NOON.plusHours(1),121,31,5,40)));
+        Shot edgeEarly=new Shot("edge1","上海",NOON.minusMinutes(30),121,31,3,60,true);
+        Shot edgeLate=new Shot("edge2","上海",NOON.plusMinutes(30),121,31,3,60,true);
+        List<Day> mixed=group(List.of(edgeLate,p(0,121,31),edgeEarly));
+        verify(mixed.size()==2&&mixed.stream().noneMatch(d->d.stayed));
+        Day ring=mixed.stream().filter(d->d.stationEdge).findFirst().orElseThrow();
+        verify(ring.shots.equals(List.of(edgeEarly,edgeLate)));
+        List<Day> confirmed=group(List.of(p(0,121,31),edgeEarly,p(1800,121,31)));
+        verify(confirmed.size()==2&&confirmed.stream().allMatch(d->d.stationEdge!=d.stayed));
+        Shot next=new Shot("edge3","上海",NOON.plusHours(13),121,31,3,50,true);
+        verify(group(List.of(next,edgeLate,p(41400,121,31))).stream().noneMatch(d->d.stayed));
         Random random=new Random(634);
         for(int test=0;test<100;test++){
             List<Shot> list=new ArrayList<>();

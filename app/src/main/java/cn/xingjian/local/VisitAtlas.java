@@ -26,13 +26,16 @@ final class VisitAtlas {
             x[n]=a;y[n]=b;radius[n++]=metres;
         }
         boolean near(double a,double b,double margin){
+            return near(a,b,margin,Integer.MAX_VALUE);
+        }
+        boolean near(double a,double b,double margin,int cap){
             int left=0,right=n;
             while(left<right){
                 int mid=(left+right)>>>1;
                 if(y[mid]<b-.05)left=mid+1;else right=mid;
             }
             for(int i=left;i<n&&y[i]<=b+.05;i++){
-                if(distance(a,b,x[i],y[i])<=radius[i]+margin)return true;
+                if(distance(a,b,x[i],y[i])<=Math.min(radius[i],cap)+margin)return true;
             }
             return false;
         }
@@ -90,9 +93,28 @@ final class VisitAtlas {
             }else if(city!=id&&metres<other)other=metres;
         }
     }
+    private static boolean reliable(double x,double y,double accuracy) {
+        return valid(x,y)&&Double.isFinite(accuracy)&&accuracy>=0&&accuracy<=120;
+    }
     int match(double x,double y,double accuracy) {
-        if(!valid(x,y)||!Double.isFinite(accuracy)||accuracy<0||accuracy>120)return UNCERTAIN;
+        if(!reliable(x,y,accuracy))return UNCERTAIN;
         if(rail.near(x,y,accuracy)||transit.near(x,y,accuracy))return HUB;
+        return cityAt(x,y,accuracy);
+    }
+
+    // A station buffer often includes parks, museums or old city walls. Preserve
+    // the full live-location exclusion. For past photos only, keep the outer ring
+    // for explicit review. An overlapping terminal or station core always wins.
+    record PhotoMatch(int code,boolean stationEdge){}
+    PhotoMatch photo(double x,double y,double accuracy){
+        if(!reliable(x,y,accuracy))return new PhotoMatch(UNCERTAIN,false);
+        boolean edge=rail.near(x,y,accuracy);
+        if(transit.near(x,y,accuracy)||(edge&&rail.near(x,y,accuracy,550)))
+            return new PhotoMatch(HUB,false);
+        int city=cityAt(x,y,accuracy);
+        return new PhotoMatch(city,city>=0&&edge);
+    }
+    private int cityAt(double x,double y,double accuracy){
         Closest c=new Closest();
         int low=0,high=pointY.length;
         while(low<high){

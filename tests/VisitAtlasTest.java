@@ -33,12 +33,30 @@ public final class VisitAtlasTest {
         verify(a.match(118.7778,32.0617,350)==VisitAtlas.UNCERTAIN);
         verify(a.match(118.7778,32.0617,Double.NaN)==VisitAtlas.UNCERTAIN);
         verify(VisitAtlas.distance(-179.999,0,179.999,0)<230);
+        // A walk near a station is not proof of a transfer OR a stay. These
+        // public-landmark test points are rounded, not a personal GPS trace.
+        for(double[] p:new double[][]{{118.7761,32.0129,33},{118.7768,32.0154,40},
+                {118.7766,32.0140,8},{118.7828,32.0911,20}}){
+            verify(a.match(p[0],p[1],p[2])==VisitAtlas.HUB);
+            VisitAtlas.PhotoMatch spot=a.photo(p[0],p[1],p[2]);
+            verify(spot.code()>=0&&a.name(spot.code()).equals("南京")&&spot.stationEdge());
+        }
+        double stationX=118.7721,stationY=32.00824;
+        verify(a.photo(stationX,stationY+569/111195d,20).code()==VisitAtlas.HUB);
+        verify(a.photo(stationX,stationY+571/111195d,20).stationEdge());
+        verify(a.photo(stationX,stationY+919/111195d,20).stationEdge());
+        verify(!a.photo(stationX,stationY+921/111195d,20).stationEdge());
+        verify(a.photo(stationX,stationY+650/111195d,121).code()==VisitAtlas.UNCERTAIN);
+        verify(a.photo(stationX,stationY+650/111195d,105).code()==VisitAtlas.HUB);
+        verify(a.photo(120.1473,30.2613,20).code()>=0&&!a.photo(120.1473,30.2613,20).stationEdge());
+        verify(a.photo(104.1412,30.7404,20).code()>=0&&!a.photo(104.1412,30.7404,20).stationEdge());
         // Validate the full independently licensed text table, not just handpicked examples.
         try(BufferedReader in=Files.newBufferedReader(root.resolve("rail.csv"))){
             verify("lng,lat".equals(in.readLine()));String line;
             while((line=in.readLine())!=null){
                 String[] p=line.split(",");
                 verify(a.match(Double.parseDouble(p[0]),Double.parseDouble(p[1]),10)==VisitAtlas.HUB);
+                verify(a.photo(Double.parseDouble(p[0]),Double.parseDouble(p[1]),10).code()==VisitAtlas.HUB);
             }
         }
         // Check every included airport and terminal, including points outside
@@ -54,6 +72,7 @@ public final class VisitAtlasTest {
                 // Just inside the advertised exclusion zone in the north/south direction.
                 double edge=y+Math.copySign((radius-5)/111195d,-y);
                 verify(a.match(x,edge,18)==VisitAtlas.HUB);
+                verify(a.photo(x,edge,18).code()==VisitAtlas.HUB);
             }
             verify(ports.read()==-1);
         }

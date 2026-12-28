@@ -26,6 +26,22 @@ test('只给可信的时间和城市分组，一个证据也不能凭空补出',
   assert.equal(repeats,2);assert.deepEqual(groups.map(x=>[x.city,x.shots.length,x.certain]),[[city,2,true],['东京',1,false]]);
 });
 
+test('车站外围只提示，不能借同城同日手记或另一组的可信标记自动盖章',()=>{
+  const db={passport:[note({text:'城墙',mood:'惊喜'})]};
+  const prompts=plan(db,[
+    row([shot(1)],{stationEdge:true,stay:false}),
+    row([shot(2)],{stationEdge:false,stay:false}),
+    row([shot(3)],{stationEdge:true,stay:true,date:later})
+  ]).groups;
+  assert.deepEqual(prompts.map(g=>[g.stationEdge,g.certain]),[[false,true],[true,false],[true,false]]);
+  const approved=add(db,prompts.filter(g=>g.certain));
+  assert.equal(approved.added,1);
+  assert.deepEqual(approved.entries[0].photos,[id(2)]);
+  assert.equal(approved.entries[0].stationEdge,undefined);
+  assert.equal(approved.entries[0].text,'城墙');
+  assert.throws(()=>plan(db,[row([shot(4)],{stationEdge:'true'})]));
+});
+
 test('同城同日补全；不同日不能借用旧行程作停留证据，自动跳过已收录',()=>{
   const db={passport:[note({city:'Nanjing',photos:[id(1)]})]};
   const {groups,repeats}=plan(db,[row([shot(1),shot(2)],{stay:false}),row([shot(3)],{stay:false,date:later})]);
@@ -44,6 +60,7 @@ test('有接续订单的换乘可否决一组照片；计划本身不证明去�
   ]};
   const r=plan({trips:[t]},[row([shot(1),shot(2)])]);
   assert.equal(r.transfers,2);assert.deepEqual(r.groups,[]);
+  assert.equal(plan({trips:[t]},[row([shot(1)],{stationEdge:true})]).transfers,1);
   t.orders[1].status='cancelled';
   assert.equal(plan({trips:[t]},[row([shot(2)],{stay:false})]).groups[0].certain,false);
   const groups=plan({trips:[t]},[row([shot(2)])]).groups;
