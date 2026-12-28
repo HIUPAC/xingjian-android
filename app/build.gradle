@@ -1,6 +1,7 @@
 plugins { id 'com.android.application' }
 
 dependencies {
+    implementation 'com.google.ai.edge.litert:litert:1.4.2'
     implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
     implementation 'androidx.core:core:1.9.0'
     implementation 'androidx.browser:browser:1.8.0'
@@ -16,12 +17,13 @@ android {
         applicationId 'cn.xingjian.local'
         minSdk 26
         targetSdk 36
-        versionCode 10
-        versionName '6.2.0'
+        versionCode 11
+        versionName '6.3.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    androidResources { noCompress += 'tflite' }
     buildTypes { release { minifyEnabled false } }
 }

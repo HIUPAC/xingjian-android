@@ -45,6 +45,7 @@ public final class MainActivity extends Activity {
     private LocalPortrait portrait;
     private AlbumExport album;
     private PostPhotos photos;
+    private AlbumController roll;
     private String photoJob;
     private int photoLimit;
     private BillCapture bills;
@@ -71,6 +72,7 @@ public final class MainActivity extends Activity {
         bills = new BillCapture(this,vision,network,ai,this::notifyPage,()->foreground);
         data = new AtomicFile(new File(getNoBackupFilesDir(), "journeys.json"));
         photos = new PostPhotos(this);
+        roll = new AlbumController(this,photos,data,this::notifyPage);
         io.execute(() -> {synchronized(FILE_LOCK){photos.sweep(data);}});
         amap = new SecureMiMo(this, true);
         way = new WayLocation(this,amap,network,this::notifyPage);
@@ -106,6 +108,7 @@ public final class MainActivity extends Activity {
                 way.stop();
                 enableHours=-1;asking=0;omit="";
                 bills.reset();
+                roll.reset();
                 album.cancel(null);
                 if(pendingExportCode==MEMO){pendingExport=null;pendingExportCode=0;}
                 ready = false;
@@ -132,12 +135,12 @@ public final class MainActivity extends Activity {
                     }
                     String mime = switch (name) {
                         case "index.html" -> "text/html";
-                        case "app.css", "weekend.css", "ledger.css", "cashbook.css", "changes.css", "sunrise.css", "journey.css", "local.css", "glass-base.css", "glass.css", "folio.css", "postbook.css", "trail.css" -> "text/css";
+                        case "app.css", "weekend.css", "ledger.css", "cashbook.css", "changes.css", "sunrise.css", "journey.css", "local.css", "glass-base.css", "glass.css", "folio.css", "postbook.css", "trail.css", "lens.css" -> "text/css";
                         case "coast.png", "postcards.png", "camp.png", "beacon.png" -> "image/png";
                         case "sun.svg" -> "image/svg+xml";
                         case "song.woff2", "fang.woff2", "wenkai.woff2" -> "font/woff2";
                         case "planner.js", "maps.js", "assistant.js", "imports.js", "views.js", "atlas.js",
-                                "areas.js", "regions.js", "portrait.js", "passport.js", "postage.js", "postbook.js", "trailcities.js", "trailearth.js", "travelmap.js", "footprints.js", "souvenir.js", "app.js", "store.js", "icons.js", "weekend.js", "ledger.js", "receipts.js", "cashbook.js", "changes.js",
+                                "areas.js", "regions.js", "portrait.js", "passport.js", "postage.js", "postbook.js", "trailcities.js", "trailearth.js", "travelmap.js", "footprints.js", "souvenir.js", "reel.js", "lens.js", "postshare.js", "app.js", "store.js", "icons.js", "weekend.js", "ledger.js", "receipts.js", "cashbook.js", "changes.js",
                                 "tickets.js", "orders.js", "reminders.js", "advisor.js", "fares.js", "quotes.js", "rates.js", "inventory.js", "bookings.js", "live.js", "mix.js", "market.js",
                                 "guidance.js", "motion.js", "glass-kit.js", "glass.js" -> "application/javascript";
                         default -> null;
@@ -171,6 +174,7 @@ public final class MainActivity extends Activity {
         foreground = hasWindowFocus();
         way.visibility(true);
         VisitService.listen(trailChanged);
+        roll.visible(true);
         if(ready){trailChanged.run();startIfGranted();}
         syncAlerts();
     }
@@ -180,6 +184,7 @@ public final class MainActivity extends Activity {
         priceGrant = 0;
         lastInteraction = 0;
         VisitService.detach(trailChanged);
+        roll.visible(false);
         way.visibility(false);
         super.onPause();
     }
@@ -418,6 +423,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(requestCode,permissions,results);
+        if(requestCode==AlbumController.REQUEST){roll.permissionResult();return;}
         if(requestCode==NOTIFICATIONS)syncAlerts();
         if(requestCode==WayLocation.PERMISSION)way.granted();
         if(asking!=0&&requestCode==asking){
@@ -498,6 +504,13 @@ public final class MainActivity extends Activity {
     }
 
     public final class Bridge {
+        @JavascriptInterface public String rollAccess(){return roll.access();}
+        @JavascriptInterface public void scanRoll(String id,String start,String end,String omit,boolean smart,boolean reselect){
+            externalAction(()->roll.begin(id,start,end,omit,smart,reselect));
+        }
+        @JavascriptInterface public void releaseRoll(String id){runOnUiThread(()->roll.release(id));}
+        @JavascriptInterface public void clearRoll(){externalAction(roll::clear);}
+        @JavascriptInterface public void sharePostcard(String jpeg){externalAction(()->roll.share(jpeg));}
         @JavascriptInterface public String trailState(){return VisitService.snapshot(MainActivity.this);}
         @JavascriptInterface public boolean trailAck(String ids){return VisitService.ack(MainActivity.this,ids);}
         @JavascriptInterface public void trailStart(int hours,String city){externalAction(()->beginVisits(hours,city));}
@@ -666,12 +679,14 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void memoPage(String id,int n,String data){album.page(id,n,data);}
         @JavascriptInterface public void memoCancel(String id){if(id!=null)album.cancel(id);}
-        @JavascriptInterface public void savePostcard(String png) {
+        @JavascriptInterface public void savePostcard(String png) { savePrint(png,"行笺-城市邮票.png"); }
+        @JavascriptInterface public void saveLetter(String png) { savePrint(png,"行笺-旅行明信片.png"); }
+        private void savePrint(String png,String name) {
             if(png==null||!png.startsWith("iVBORw0KGgo")||png.length()>7*1024*1024){
-                toast("未能生成邮票图片，请缩小照片后重试。");return;
+                toast("未能生成图片，请换一张照片后重试。");return;
             }
             open(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("image/png").putExtra(Intent.EXTRA_TITLE,"行笺-城市邮票.png"),STAMP_PNG,png);
+                    .setType("image/png").putExtra(Intent.EXTRA_TITLE,name),STAMP_PNG,png);
         }
         @JavascriptInterface public void exportPortable() {
             try {
@@ -753,6 +768,10 @@ public final class MainActivity extends Activity {
                     if (!raw.equals(read(data.openRead()))) return false;
                     revision++;
                     photos.afterCommit(before,after);
+                    if(!before.isEmpty()){
+                        before.removeAll(after);
+                        if(!before.isEmpty())roll.forget(before);
+                    }
                     TripAlerts.refresh(MainActivity.this);
                     return true;
                 } catch (Exception e) {
@@ -1040,7 +1059,7 @@ public final class MainActivity extends Activity {
                     } catch(Exception | OutOfMemoryError failed){
                         toast(code==PORTABLE?"备份未完成，请检查照片与剩余空间，勿使用残缺文件。":"未能保存邮票，请换个位置重试。");return;
                     }
-                    toast(code==PORTABLE?"已导出行程与邮册照片，请妥善保管。":"城市邮票已保存为 PNG");
+                    toast(code==PORTABLE?"已导出行程与邮册照片，请妥善保管。":"图片已保存为 PNG");
                 }
                 else if ((code == SAVE || code == ICS) && content != null) {
                     try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
@@ -1071,6 +1090,7 @@ public final class MainActivity extends Activity {
         publicPrices.clear();
         network.shutdownNow();
         album.shutdown();
+        roll.close();
         vision.shutdownNow();
         web.removeJavascriptInterface("Host");
         web.destroy();

@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Only on the explicit album-recovery screen. No video or write permission. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-feature android:name="android.hardware.location" android:required="false"/>
@@ -26,6 +31,10 @@
         android:fullBackupContent="false" android:dataExtractionRules="@xml/extraction"
         android:usesCleartextTraffic="false" android:theme="@style/AppTheme"
         android:enableOnBackInvokedCallback="false">
+        <provider android:name=".PostcardProvider"
+            android:authorities="cn.xingjian.local.postcards" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/postcards" />
+        </provider>
         <provider android:name=".BillCameraProvider"
             android:authorities="cn.xingjian.local.bill-camera" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/bill_camera" />

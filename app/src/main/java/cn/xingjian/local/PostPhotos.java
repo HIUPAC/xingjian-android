@@ -18,6 +18,7 @@ import org.json.JSONObject;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -27,7 +28,12 @@ import java.util.zip.ZipOutputStream;
  * can reach WebView; no document grants, paths, original files or EXIF survive an import.
  */
 final class PostPhotos {
-    private static final int MAX_JPEG=2<<20, MAX_JSON=4<<20, MAX_ITEMS=600;
+    private static final int MAX_JPEG=2<<20, MAX_JSON=4<<20, MAX_ITEMS=AlbumRules.MAX_PHOTOS;
+    // Shared across all journal writes, sweeps and thumbnail requests.
+    private static final Pattern PHOTO_ID=Pattern.compile("[a-f0-9]{32}");
+    private static final Pattern LOCAL_FILE=Pattern.compile("[0-9a-f]{32}(-s)?\\.jpg");
+    private static final Pattern ROUTE=Pattern.compile("memory/"+LOCAL_FILE.pattern());
+    private static final Pattern IN_ZIP=Pattern.compile("photos/[0-9a-f]{32}\\.jpg");
     private final File dir;
     private final Map<String,Set<String>> pending=new HashMap<>();
 
@@ -35,14 +41,14 @@ final class PostPhotos {
         dir=new File(app.getNoBackupFilesDir(),"postbook");
     }
     static String uid(){return UUID.randomUUID().toString().replace("-","");}
-    private static boolean id(String s){return s!=null&&s.matches("[a-f0-9]{32}");}
+    private static boolean id(String s){return s!=null&&PHOTO_ID.matcher(s).matches();}
     private File file(String key,boolean small) throws IOException {
         if(!id(key))throw new IOException();
         return new File(dir,key+(small?"-s.jpg":".jpg"));
     }
 
     WebResourceResponse image(String name) {
-        if(!name.matches("memory/[0-9a-f]{32}(-s)?\\.jpg"))return null;
+        if(!ROUTE.matcher(name).matches())return null;
         try {
             InputStream data=new FileInputStream(file(name.substring(7,39),name.endsWith("-s.jpg")));
             WebResourceResponse result=new WebResourceResponse("image/jpeg",null,data);
@@ -50,7 +56,7 @@ final class PostPhotos {
             return result;
         } catch(IOException unavailable){return null;}
     }
-    private static void render(Bitmap source, Matrix matrix, int edge, File dest) throws IOException {
+    static Bitmap resize(Bitmap source, Matrix matrix, int edge) {
         RectF bounds=new RectF(0,0,source.getWidth(),source.getHeight());
         Matrix transform=new Matrix(matrix);
         transform.mapRect(bounds);
@@ -63,6 +69,12 @@ final class PostPhotos {
             Canvas canvas=new Canvas(resized);
             canvas.drawColor(Color.WHITE);
             canvas.drawBitmap(source,transform,new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            return resized;
+        } catch(RuntimeException|Error failure){resized.recycle();throw failure;}
+    }
+    private static void render(Bitmap source, Matrix matrix, int edge, File dest) throws IOException {
+        Bitmap resized=resize(source,matrix,edge);
+        try {
             try (FileOutputStream stream=new FileOutputStream(dest)) {
                 if(!resized.compress(Bitmap.CompressFormat.JPEG,edge>600?87:82,stream))
                     throw new IOException();
@@ -70,6 +82,27 @@ final class PostPhotos {
             }
             if(dest.length()==0||dest.length()>MAX_JPEG)throw new IOException();
         } finally {resized.recycle();}
+    }
+    File thumbnail(String key) throws IOException {return file(key,true);}
+    static final class SpaceLow extends IOException {}
+    void reserve() throws IOException {
+        if(!dir.isDirectory()&&!dir.mkdirs()&&!dir.isDirectory())throw new IOException();
+        if(new android.os.StatFs(dir.getAbsolutePath()).getAvailableBytes()<(32L<<20))throw new SpaceLow();
+    }
+    // Album scan has already made the oriented JPEG thumbnail for visual de-duplication.
+    String stage(String job,Bitmap src,Matrix matrix,byte[] thumbnail)throws IOException{
+        reserve();
+        if(thumbnail.length==0||thumbnail.length>MAX_JPEG)throw new IOException();
+        String key=uid();boolean ok=false;
+        try{
+            render(src,matrix,1600,file(key,false));
+            try(FileOutputStream out=new FileOutputStream(file(key,true))){
+                out.write(thumbnail);
+                out.getFD().sync();
+            }
+            synchronized(pending){pending.computeIfAbsent(job,k->new HashSet<>()).add(key);}
+            ok=true;return key;
+        }finally{if(!ok)delete(key);}
     }
     private void delete(String key) {
         try {file(key,true).delete(); file(key,false).delete();} catch(IOException ignored){}
@@ -109,16 +142,34 @@ final class PostPhotos {
         }
         return out;
     }
+    static Map<String,String> dates(AtomicFile journal) throws Exception {
+        Map<String,String> result=new HashMap<>();
+        if(!journal.getBaseFile().exists())return result;
+        JSONObject data=new JSONObject(new String(journal.readFully(),StandardCharsets.UTF_8));
+        JSONArray all=data.optJSONArray("passport");
+        if(all!=null)for(int i=0;i<all.length();i++){
+            JSONObject entry=all.getJSONObject(i);
+            JSONArray pics=entry.getJSONArray("photos");
+            for(int k=0;k<pics.length();k++)result.put(pics.getString(k),entry.getString("date"));
+        }
+        return result;
+    }
     private static Set<String> saved(AtomicFile journal) throws Exception {
+        if(!journal.getBaseFile().exists())return Collections.emptySet();
         return refs(new JSONObject(new String(journal.readFully(),StandardCharsets.UTF_8)));
     }
     // Run with the same lock as AtomicFile. No deletion if the journal cannot be read.
-    void release(String job, AtomicFile journal) {
+    Set<String> release(String job, AtomicFile journal) {
         try {
             Set<String> saved=saved(journal),staged;
             synchronized(pending){staged=pending.remove(job);}
-            if(staged!=null)for(String key:staged)if(!saved.contains(key))delete(key);
+            if(staged!=null){
+                staged.removeAll(saved);
+                for(String key:staged)delete(key);
+                return staged;
+            }
         } catch(Exception ignored){}
+        return Collections.emptySet();
     }
     void sweep(AtomicFile journal){
         if(!dir.isDirectory())return;
@@ -128,8 +179,8 @@ final class PostPhotos {
             long cutoff=System.currentTimeMillis()-86400000L;
             if(files!=null)for(File f:files){
                 String name=f.getName();
-                if(name.matches("[0-9a-f]{32}(-s)?\\.jpg")&&f.lastModified()<cutoff&&
-                        !saved.contains(name.substring(0,32)))f.delete();
+                if(LOCAL_FILE.matcher(name).matches()&&!saved.contains(name.substring(0,32))&&
+                        f.lastModified()<cutoff)f.delete();
             }
         }catch(Exception ignored){}
     }
@@ -179,7 +230,7 @@ final class PostPhotos {
             ZipEntry item;
             while((item=zip.getNextEntry())!=null){
                 String name=item.getName();
-                if(!name.matches("photos/[0-9a-f]{32}\\.jpg"))throw new IOException();
+                if(!IN_ZIP.matcher(name).matches())throw new IOException();
                 String old=name.substring(7,39);
                 if(!need.remove(old))throw new IOException();
                 byte[] bytes=limited(zip,MAX_JPEG);

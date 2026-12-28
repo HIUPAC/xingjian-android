@@ -1760,3 +1760,167 @@ regression('纪念册 · 取消系统选址或中断生成时不会继续送页�
   await text('#toast',/已保存 2 页/);
   assert.match(await page.evaluate(()=>mockAndroid.book.title),/第 2 册/);
 });
+
+async function albumBridge(page) {
+  await pictureBridge(page);
+  await page.evaluate(()=>{
+    const m=mockAndroid;
+    m.scope={access:'none',gps:false};m.scans=[];m.drops=[];
+    Host.rollAccess=()=>JSON.stringify(m.scope);
+    Host.scanRoll=(...args)=>m.scans.push(args);
+    Host.releaseRoll=id=>m.drops.push(id);
+    Host.clearRoll=()=>{m.cleared=true;nativeResult('rollCleared','已清除扫描索引');};
+    Host.trailSettings=()=>m.openGrant=true;
+    Host.sharePostcard=jpg=>m.letter=jpg;
+    Host.saveLetter=png=>m.card=png;
+    window.albumReport=(p,pos=-1)=>nativeResult('roll',JSON.stringify({job:m.scans.at(pos)[0],...p}));
+    window.albumDone=(pos=-1)=>albumReport({phase:'done',model:'ready',elapsed:356,
+      counts:{seen:9,total:9,cache:2,inferred:4,tagged:4,duplicate:2,gps:1,hub:1,fast:1},
+      groups:[
+        {city:'南京',date:'2024-04-07',stay:true,shots:[['a'.repeat(32),2,90,1],['b'.repeat(32),1,60,2]]},
+        {city:'苏州',date:'2024-04-08',stay:false,shots:[['c'.repeat(32),3,70,3],['d'.repeat(32),5,68,4]]}
+      ]},pos);
+  });
+}
+
+regression('相册回溯 · 授权后自动收录、按组核对、模型主题检索、足迹导航、明信片预览后分享',async({page,$,click,fill,text})=>{
+  await albumBridge(page);
+  await click('tab','mine');await click('rollOpen');await fitsScreen(page);
+  await text('[data-a=rollStart]',/授权并整理/);
+  assert.equal(await page.evaluate(()=>mockAndroid.scans.length),0);
+  await click('rollStart');
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.scans[0].slice(3)),['',true,false]);
+  await page.evaluate(()=>albumReport({phase:'scanning',counts:{seen:3,total:9},kept:2}));
+  await text('#rollCount',/3 \/ 9.*2 张/);
+  await page.evaluate(()=>albumDone());await text('.rollWins',/新点亮 1 座/);
+  assert.equal((await journal(page)).length,1);
+  assert.equal(await $('[data-a=rollCommit]').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>mockAndroid.drops.length),0);
+  await click('rollPick');
+  await $('#sheet [data-pick="0"]').tap();await click('rollChoose');await fitsScreen(page);
+  await text('[data-a=rollCommit]',/1 组 · 1 张/);
+  await click('rollPick');
+  assert.equal(await $('#sheet [data-pick]').count(),2);
+  assert.equal(await $('#sheet [data-pick="0"]').isChecked(),false);
+  await $('#sheet [data-pick="0"]').tap();await click('close');
+  await click('rollPick');assert.equal(await $('#sheet [data-pick="0"]').isChecked(),false);
+  await click('rollPickAll');await click('rollChoose');await text('[data-a=rollCommit]',/1 组 · 2 张/);
+  await click('rollPick');await $('#sheet [data-pick="0"]').tap();await click('rollChoose');
+  await click('rollCommit');await text('.rollWins',/收下了 3 张照片/);
+  assert.equal(await page.evaluate(()=>mockAndroid.drops[0]===mockAndroid.scans[0][0]),true);
+  assert.deepEqual((await journal(page)).find(e=>e.city==='苏州').photos,['d'.repeat(32)]);
+  await $('#rollDetails summary').tap();await text('#rollDetails',/识别出画面主题/);
+  await click('rollMap');await text('.trailIntro',/点亮了 2/);
+  await click('postView','南京');await text('.postClues',/水岸.*山野/);
+  await click('letterOpen');await $('#letterPreview[data-ready]').waitFor();await fitsScreen(page);
+  assert.equal(await $('#letterDates').isChecked(),false);
+  assert.equal(await page.evaluate(()=>!!mockAndroid.letter),false);
+  await fill('letterText','六月的风');await click('letterFormat');
+  await $('#letterPreview[data-ready]').waitFor();
+  await click('letterNext');await $('#letterPreview[data-ready]').waitFor();
+  await click('letterSave');await click('letterShare');
+  const media=await page.evaluate(()=>[mockAndroid.card.slice(0,8),mockAndroid.letter.slice(0,4),mockAndroid.prompts,!!mockAndroid.locating]);
+  assert.deepEqual(media,['iVBORw0K','/9j/',[],false]);
+  await click('close');await click('postSee');await click('postTopic');await click('postLabel',4);
+  await text('.postFull',/街巷/);await click('close');
+  await click('postWrite');assert.equal(await $('.postPictures img').count(),2);
+  await fill('postText','雨里走过书店');await click('postDrop',1);await click('postPick');
+  await page.evaluate(()=>photosReady(['e'.repeat(32)]));await click('postCommit');
+  const nj=(await journal(page)).find(e=>e.city==='南京');
+  assert.deepEqual(nj.frames,[[4,90,1],null]);assert.equal(nj.text,'雨里走过书店');
+  await click('back');await click('back');await click('postAlbum');await click('postTheme','街巷');
+  await text('.postMatches',/1 张照片.*1 座城市/);await fill('postFilter','2024年4月 夜里 美食');
+  await text('.postMatch',/苏州/);await fitsScreen(page);await click('postRecall');await text('.postCity h1',/苏州/);
+  await click('back');await text('#postResults',/苏州/);
+  await page.reload();assert.equal((await journal(page)).length,2);
+},{width:320,height:640});
+
+regression('相册回溯 · 拒绝、有限授权、排除城市、日期、复查、撤回与清缓存',async({page,$,click,fill,text})=>{
+  await albumBridge(page);await click('tab','mine');await click('trailOpen');await click('rollOpen');
+  await click('rollStart');
+  await page.evaluate(()=>albumReport({phase:'error',message:'没有获得权限'}));
+  await text('.rollPage',/没有获得权限/);await click('rollSettings');await click('rollAgain');
+  await $('#rollSmart').tap();await $('#rollReview').tap();await $('.rollDetail').first().locator('summary').tap();
+  await fill('rollFrom','2024-04-01');await fill('rollTo','2024-04-11');await fill('rollOmit','上海市');
+  await page.evaluate(()=>{mockAndroid.scope={access:'selected',gps:true};nativeResult('rollAccess','');});
+  await text('#rollAccess',/只访问你选择的照片/);await click('rollSelect');
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.scans.at(-1).slice(1)),['2024-04-01','2024-04-11','上海',false,true]);
+  await page.evaluate(()=>albumDone());assert.equal((await journal(page)).length,0);
+  assert.equal(await $('[data-roll="0"]').isChecked(),true);
+  assert.equal(await $('[data-roll="1"]').isChecked(),false);
+  await click('rollAll');await click('rollCommit');assert.equal((await journal(page)).length,2);
+  await click('rollUndo');await click('rollRevert');assert.deepEqual(await journal(page),[]);
+  assert.equal(await $('#rollOmit').inputValue(),'上海市');
+  await $('.rollDetail').last().locator('summary').tap();await click('rollReset');await click('rollClear');
+  assert.equal(await page.evaluate(()=>mockAndroid.cleared&&mockAndroid.openGrant),true);
+  await click('back');await text('.trailIntro',/足迹|点亮|去过|收集/);await fitsScreen(page);
+});
+
+regression('相册回溯 · 取消、迟到结果、写入失败不改足迹，继续整理时只提交一次',async({page,$,click,text})=>{
+  await albumBridge(page);await click('tab','mine');await click('rollOpen');
+  await page.evaluate(()=>document.querySelector('[data-a=rollStart]').click());
+  assert.equal(await page.evaluate(()=>mockAndroid.scans.length),0);
+  await click('rollStart');await click('back');await page.evaluate(()=>albumDone());
+  assert.deepEqual(await journal(page),[]);
+  await click('rollCancel');await click('rollStart');await page.evaluate(()=>albumDone(0));
+  await text('.rollWaiting',/正在/);assert.deepEqual(await journal(page),[]);
+  await page.evaluate(()=>{window.realStore=Host.store;Host.store=()=>false;albumDone();});
+  assert.deepEqual(await journal(page),[]);await text('#toast',/尚未加入/);
+  await page.evaluate(()=>Host.store=window.realStore);await click('rollCommit');
+  assert.equal((await journal(page)).length,1);await click('rollUndo');await click('rollRevert');
+  await click('rollStart');await click('rollStop');await page.evaluate(()=>albumDone());
+  await click('close');await text('.rollWins',/2 张/);
+  await page.evaluate(()=>albumDone());assert.equal((await journal(page)).length,1);
+  await click('back');assert.equal(await page.evaluate(()=>mockAndroid.drops.length),3);
+  await click('rollOpen');await click('rollStart');
+  await page.evaluate(()=>albumReport({phase:'done',model:'idle',counts:{seen:3,total:3,cache:3,duplicate:3},elapsed:125,groups:[]}));
+  await text('.rollPage',/这些照片都已收下/);await fitsScreen(page);
+  assert.equal(await page.evaluate(()=>mockAndroid.drops.length),4);
+});
+
+regression('相册回溯 · 多张照片自选拼图，不自动传图，用户确认预览后再发',async({page,$,click,text})=>{
+  await albumBridge(page);await click('tab','mine');await click('rollOpen');await click('rollStart');
+  await page.evaluate(()=>albumReport({phase:'done',model:'off',counts:{total:10,seen:10},elapsed:205,groups:[
+    {city:'南京',date:'2024-04-07',stay:true,shots:Array.from({length:10},(_,i)=>[i.toString(16).padStart(32,'a'),0,60,2])}
+  ]}));
+  await click('rollVisit','南京');await click('letterOpen');await $('#letterPreview[data-ready]').waitFor();
+  await click('letterPick');await fitsScreen(page);
+  const selected=()=>$('.letterGrid button[aria-pressed=true]').count();
+  assert.equal(await selected(),3);await click('letterToggle',7);
+  await text('#toast',/最多 3 张/);
+  await click('letterToggle',0);await click('letterToggle',7);await click('letterShare');
+  assert.equal(await page.evaluate(()=>!!mockAndroid.letter),false);
+  await click('letterApply');await $('#letterPreview[data-ready]').waitFor();
+  await click('letterPick');assert.equal(await $('.letterGrid [data-i="7"] b').innerText(),'3');
+  await click('letterAuto');await $('#letterPreview[data-ready]').waitFor();
+  await click('letterShare');assert.equal(await page.evaluate(()=>!!mockAndroid.letter),true);
+  await click('close');assert.equal((await journal(page)).length,2);
+});
+
+regression('相册回溯 · 从长期记忆直达过去某天，只渲染一页，按时段跨城制卡不印手记或搜索词',async({page,$,click,fill,text})=>{
+  await albumBridge(page);
+  await page.evaluate(()=>{
+    db.passport=Array.from({length:121},(_,i)=>({id:'oldnote'+i,city:'南京',date:J.dateAt('2024-04-07',120-i),
+      mood:'',text:i===120?'天桥上的散步':'',photos:[i.toString(16).padStart(32,'0')],frames:[[i===120?4:2,83,4]]}));
+    db.passport.push({id:'oldother',city:'苏州',date:'2024-04-01',mood:'',text:'天桥上的旧时光',
+      photos:['c'.repeat(32)],frames:[[4,79,4]]});
+    J.write(db);render();
+  });
+  await click('tab','mine');await click('postAlbum');await fill('postFilter','2024年4月 晚上 街巷 天桥');
+  await text('.postHighlights',/2 张照片.*2 座城市/);await fitsScreen(page);
+  await click('postStory');await $('#letterPreview[data-ready]').waitFor();
+  assert.equal(await $('#letterPreview').getAttribute('aria-label'),'街巷明信片预览');
+  assert.doesNotMatch(await $('#sheet').innerText(),/天桥|散步|旧时光|苏州|南京/);
+  assert.equal(await $('#letterDates').isChecked(),false);
+  assert.equal(await page.evaluate(()=>!!mockAndroid.letter),false);
+  await click('close');await click('postRecall','oldnote120');
+  await text('.postCity',/天桥上的散步/);await fitsScreen(page);
+  assert.equal(await $('#postJump').inputValue(),'10');
+  assert.equal(await $('.postEntry').count(),1);
+  await click('postNewer');assert.equal(await $('.postEntry').count(),12);
+  await $('#postJump').selectOption('0');await $('#memory_oldnote0').waitFor();
+  await click('postEarlier');await $('#memory_oldnote12').waitFor();
+  assert.equal(await $('.postEntry').count(),12);await fitsScreen(page);
+  await click('back');await text('.postHighlights',/2 张照片.*2 座城市/);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.prompts),[]);
+});

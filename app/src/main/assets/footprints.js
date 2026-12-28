@@ -43,7 +43,7 @@ const Footprints=(()=>{
         <div class="trailJump">${field('trailCity','跳到附近城市','','search','maxlength="32" placeholder="输入城市名"')}${btn('trailJump','查找','search','light')}</div>
         <div>${btn('trailCancel','放弃','','light grow')+okBtn('trailSave','保存标注')}</div>
         ${selecting.anchor?btn('trailUnpin','移除手动标注','','plain full'):''}</section>`:
-      `${autoRow(state())}
+      `${autoRow(state())+Lens.entry()}
       <small id="trailSkipped" role="status">${h(skipped)}</small>
       ${all.length?`<section class="trailList">
         <h2>去过的城市 <small>${all.length}</small></h2>

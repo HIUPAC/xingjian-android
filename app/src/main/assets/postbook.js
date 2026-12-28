@@ -9,7 +9,8 @@ const Postbook=(()=>{
   const when=d=>d===today()?'今天':dateLabel(d);
   const thumb=(id,n=1,small=true)=>`<img alt="旅行照片 ${n}" loading="lazy" src="${path(id,small)}">`;
   const paper=(g=null,large=false)=>`<canvas width="300" height="348" data-post="${h(g?.key||'')}" class="postPrint${large?' big':''}" role="img" aria-label="${g?h(g.name+' · 首次到访 '+g.first+' 的城市邮票'):'帆船邮票插画'}"></canvas>`;
-  let albumFrom='mine',albumScroll=0,current='',origin='mine',returnY=0,viaBook=false,bookY=0,query='',limit=20,shown=12;
+  let albumFrom='mine',albumScroll=0,current='',origin='mine',returnY=0,viaBook=false,bookY=0,query='',limit=20,pageAt=0;
+  const PAGE_SIZE=12;
   let editor=null,viewer=null,fresh='',watch=null;
   function groups(){return Passport.groups(list());}
   function paint(){
@@ -67,18 +68,30 @@ const Postbook=(()=>{
     </section>`;
   }
   function albumGrid(){
-    const q=key(query);
-    const gs=groups().filter(g=>!q||g.key.includes(q)||g.items.some(i=>(i.text+i.mood).toLowerCase().includes(query.toLowerCase().trim())));
+    const q=key(query),hits=Reel.search(list(),query,today());
+    if(hits?.length){
+      const count=hits.reduce((n,g)=>n+g.photos.length,0),cities=new Set(hits.map(g=>key(g.city)));
+      return `<div class="postMatches">
+        <div class="postHighlights"><p>${count} 张照片　·　${cities.size} 座城市</p>
+          ${btn('postStory','制作明信片','mail','plain mini')}</div>
+        ${hits.slice(0,limit).map(g=>`<button class="postMatch" data-a="postRecall" data-i="${g.id}">
+          <span>${g.photos.slice(0,3).map((id,n)=>thumb(id,n+1)).join('')}</span>
+          <span><b>${h(g.city)}</b><small>${g.date.replaceAll('-','.')} · ${g.photos.length} 张</small></span>${icon('chevron',16)}</button>`).join('')}
+        ${hits.length>limit?btn('postMore','查看更多日期','down','plain full'):''}</div>`;
+    }
+    const gs=groups().filter(g=>!q||g.key.includes(q)||g.items.some(i=>(i.text+i.mood+Reel.tag(i).join(' ')).toLowerCase().includes(query.toLowerCase().trim())));
     return gs.length?`<div class="postGrid">${gs.slice(0,limit).map(tile).join('')}</div>${gs.length>limit?btn('postMore','查看更多城市','down','plain full'):''}`:
       `<p class="postQuiet">${q?'没有找到相关记忆。':'在这里收集去过的城市。'}</p>`;
   }
   function album(){
-    const gs=groups();
+    const gs=groups(),themes=Reel.collections(list());
     return `<section class="postPage postAlbum">
       <h1>走过 ${gs.length} 座城市</h1>
       <p>${list().length} 条记忆　·　${gs.reduce((n,g)=>n+g.count,0)} 张照片</p>
       <div class="trailTools">${btn('trailOpen','足迹地图','globe','plain')+(gs.length?btn('memoOpen','制作纪念册','book','plain'):'')}</div>
-      ${gs.length>4||query?`<label class="postSearch">${icon('search',18)}<input id="postFilter" type="search" aria-label="搜索城市或文字" maxlength="48" value="${h(query)}" placeholder="搜索城市或写下的文字"></label>`:''}
+      ${Lens.entry()}
+      ${gs.length>4||query||themes.length||list().some(e=>e.frames?.some(Boolean))?`<label class="postSearch">${icon('search',18)}<input id="postFilter" type="search" aria-label="搜索城市、文字或画面主题" maxlength="48" value="${h(query)}" placeholder="${themes.length?'城市、日记或“去年春天的'+h(themes[0].name)+'”':'搜索城市、日期或日记'}"></label>`:''}
+      ${themes.length?`<div class="postThemes" aria-label="按画面主题找照片">${themes.map(t=>`<button data-a="postTheme" data-i="${t.name}" aria-pressed="${query===t.name}">${t.name} · ${t.count}</button>`).join('')}</div>`:''}
       <div id="postResults">${albumGrid()}</div>
       ${gs.length?'':feature()}
     </section>`;
@@ -89,9 +102,31 @@ const Postbook=(()=>{
       <div class="between"><div class="postWhen"><time datetime="${e.date}">${when(e.date)}</time>${e.automatic?'<span>自动到访</span>':''}${e.mood?`<span>${h(e.mood)}</span>`:''}</div>${btn('postEdit','编辑','edit','plain mini',e.id,'编辑 '+e.date+' 的记忆')}</div>
       ${e.text?`<p>${h(e.text)}</p>`:(!e.photos.length&&!e.mood&&showPrompt?`<button class="postContinue" data-a="postEdit" data-i="${e.id}">${icon('imagePlus',17)} 添加照片或写几句</button>`:'')}
       ${e.photos.length?`<div class="postPhotos n${e.photos.length}">${e.photos.map((p,n)=>`<button class="postPhoto" data-a="postSee" data-i="${e.id}:${n}">${thumb(p,n+1,e.photos.length>1)}</button>`).join('')}</div>`:''}
+      ${e.frames?.some(Boolean)?`<div class="postClues">${Reel.tag(e).length?`<small>${Reel.tag(e).join('　·　')}</small>`:''}${!e.text?btn('postEdit',h(Reel.caption(e)),'note','postAsk',e.id):''}</div>`:''}
       ${link?`<button class="postRelated" data-a="switch" data-i="${link.uid}">${icon('book',15)} ${h(link.name)} ${icon('chevron',13)}</button>`:''}
     </article>`;
   }
+  // A search hit can be thousands of memories back. Render the page containing
+  // the target, never every photo between the newest entry and the match.
+  function pages(items){
+    pageAt=Math.max(0,Math.min(pageAt,Math.floor((items.length-1)/PAGE_SIZE)));
+    if(items.length<=PAGE_SIZE)return '';
+    const n=Math.ceil(items.length/PAGE_SIZE);
+    const ranges=Array.from({length:n},(_,page)=>{
+      const start=page*PAGE_SIZE,top=items[start].date,last=items[Math.min(items.length,start+PAGE_SIZE)-1].date;
+      const label=(top===last?top:top+' – '+last).replaceAll('-','.');
+      return `<option value="${page}" ${page===pageAt?'selected':''}>${page+1} / ${n}　${label}</option>`;
+    });
+    return `<label class="postPages">
+      <select id="postJump" aria-label="按日期翻阅城市记忆">${ranges.join('')}</select>${icon('down',15)}
+    </label>`;
+  }
+  function changePage(n){
+    if(tab!=='postCity'||!Number.isInteger(n))return;
+    pageAt=n;render();
+    document.querySelector('.postRule')?.scrollIntoView({block:'start'});
+  }
+  document.addEventListener('change',e=>{if(e.target.id==='postJump')changePage(+e.target.value);});
   function cityPage(){
     const g=group(current);if(!g)return album();
     const days=Passport.since(g.first,today());
@@ -100,9 +135,14 @@ const Postbook=(()=>{
       <div class="postHero">${paper(g,true)}</div>
       <h1>${h(g.name)}</h1><p>${first}</p>
       <div class="postCompose">${btn('postWrite','写日记','note','primary')+btn('postPhoto','加照片','imagePlus','light')}</div>
+      ${g.count?btn('letterOpen','制作旅行明信片','mail','plain letterLink',g.key):''}
       <div class="postRule"><b>${g.items.length} 条记忆</b><small>${g.count} 张照片</small></div>
-      ${g.items.slice(0,shown).map(e=>entry(e,g.items.length>1)).join('')}
-      ${shown<g.items.length?btn('postEarlier','更早的记忆','down','plain full'):''}
+      ${pages(g.items)}
+      ${g.items.slice(pageAt*PAGE_SIZE,(pageAt+1)*PAGE_SIZE).map(e=>entry(e,g.items.length>1)).join('')}
+      ${g.items.length>PAGE_SIZE?`<div class="postFlip">
+        ${pageAt?btn('postNewer','较新的记忆','up','plain grow'):''}
+        ${(pageAt+1)*PAGE_SIZE<g.items.length?btn('postEarlier','更早的记忆','down','plain grow'):''}
+      </div>`:''}
       ${btn('memoCity','制作这座城市的纪念册','book','light full cityFolio',g.key)}
     </section>`;
   }
@@ -117,7 +157,7 @@ const Postbook=(()=>{
       if(viaBook)bookY=scrollY;
       else {origin=tab;returnY=scrollY;}
     }
-    current=k;shown=Math.max(12,g.items.findIndex(e=>e.id===anchor)+1);
+    current=k;pageAt=anchor?Math.max(0,Math.floor(g.items.findIndex(e=>e.id===anchor)/PAGE_SIZE)):0;
     tab='postCity';render(true);
     if(anchor)requestAnimationFrame(()=>$('memory_'+anchor)?.scrollIntoView({block:'center'}));
   }
@@ -176,7 +216,7 @@ const Postbook=(()=>{
     show(title,`<div id="postForm">
       <div class="postFields">${input('postCity','城市',e.city,32)}${field('postDate','到访日期',e.date,'date','min="1900-01-01" max="'+today()+'"')}</div>
       ${suggest}
-      <label class="postWriting"><textarea id="postText" aria-label="这一刻的记忆" rows="4" maxlength="2000" placeholder="${prompts[Postage.hash(e.city+e.date)%prompts.length]}">${h(e.text)}</textarea></label>
+      <label class="postWriting"><textarea id="postText" aria-label="这一刻的记忆" rows="4" maxlength="2000" placeholder="${e.frames?.some(Boolean)?h(Reel.caption(e)):prompts[Postage.hash(e.city+e.date)%prompts.length]}">${h(e.text)}</textarea></label>
       <div id="postPictures" class="postPictures"></div>
       <div class="postMood" role="group" aria-label="那时的心情，可不选">${Passport.moods.map(m=>`<button type="button" data-a="postMood" aria-pressed="${e.mood===m}" data-i="${m}">${m}</button>`).join('')}</div>
       <p class="hint">只填城市和日期也能保存。照片仅存本机。</p>
@@ -206,6 +246,7 @@ const Postbook=(()=>{
     if(status==='ok'||status==='part'){
       const incoming=keys.split(',').filter(Passport.photo);
       editor.entry.photos=Array.from(new Set(editor.entry.photos.concat(incoming))).slice(0,9);
+      if(editor.entry.frames)while(editor.entry.frames.length<editor.entry.photos.length)editor.entry.frames.push(null);
       editor.dirty=true;
     }
     drawPictures();
@@ -246,6 +287,7 @@ const Postbook=(()=>{
     if(key(editor.entry.city)!==k){delete e.illustrated;delete e.anchor;delete e.automatic;}
     if(!e.anchor&&g?.anchor)e.anchor=g.anchor.slice();
     if(e.date!==editor.entry.date)delete e.automatic;
+    if(!e.frames?.some(Boolean))delete e.frames;
     if(!e.photos.length)delete e.mediaTag;
     else if(!old||!e.mediaTag||e.photos.join()!==old.photos.join())e.mediaTag=J.uid();
     if(!old&&!e.mood&&!e.text&&!e.photos.length&&g?.items.some(x=>x.date===date)){
@@ -276,10 +318,27 @@ const Postbook=(()=>{
   function see(id,n){
     const e=get(id);if(!e||!e.photos[n])return;
     viewer={id,n};
+    const tag=e.frames?.[n];
+    const topic=tag?btn('postTopic','画面主题 · '+(Reel.themes[tag[0]]||'未标注')+icon('chevron',14),'tag','plain mini'):'';
     const image=e.photos[n],cover=group(key(e.city))?.cover===image;
-    show(e.city+' · '+(n+1)+' / '+e.photos.length,`<div class="postFull">${thumb(image,n+1,false)}<small>${dateLabel(e.date)}</small></div>`,
+    show(e.city+' · '+(n+1)+' / '+e.photos.length,`<div class="postFull">${thumb(image,n+1,false)}<small>${dateLabel(e.date)}</small>${topic}</div>`,
       (n>0?iconBtn('postPrev','back','','上一张'):'')+(cover?btn('postUncover','改用插画','mountain','light grow'):btn('postCover','设为票面','imagePlus','primary grow'))+
       (n+1<e.photos.length?iconBtn('postNext','chevron','','下一张'):''));
+  }
+  function topic(value){
+    const e=get(viewer.id),n=viewer.n,f=e?.frames?.[n];
+    requireThat(f,'请重新打开这张照片。');
+    if(value===undefined){
+      show('更正画面主题',`<p>主题只用来分类、选图和提示日记，不会改变到访城市。</p><div class="postChoices">${Reel.themes.map((v,i)=>btn('postLabel',v||'不标注',i===f[0]?'check':'',i===f[0]?'primary mini':'light mini',i)).join('')}</div>`);
+      return;
+    }
+    const code=Number(value);
+    requireThat(Number.isInteger(code)&&code>=0&&code<Reel.themes.length,'请选择画面主题。');
+    if(code!==f[0]){
+      persist(()=>{f[0]=code;e.mediaTag=J.uid();});
+      render();
+    }
+    see(e.id,n);
   }
   function setCover(use){
     const e=get(viewer.id);
@@ -325,12 +384,13 @@ const Postbook=(()=>{
       }
       case 'postWrite':case 'postPhoto':
         {const g=group(current);
-        const blank=g.items.find(e=>e.date===g.last&&!e.text&&!e.mood&&!e.photos.length);
+        const blank=g.items.find(e=>e.date===g.last&&!e.text&&!e.mood&&!e.photos.length)||
+          g.items.find(e=>e.date===g.last&&e.frames?.some(Boolean)&&(a==='postPhoto'?e.photos.length<9:!e.text));
         // Writing later about an old visit does not imply we are there today.
         form({name:g.name,date:g.last,record:blank});}
         if(a==='postPhoto')return pick();
         $('postText').focus();return;
-      case 'postDrop':editor.entry.photos.splice(+i,1);editor.dirty=true;return drawPictures();
+      case 'postDrop':editor.entry.photos.splice(+i,1);editor.entry.frames?.splice(+i,1);editor.dirty=true;return drawPictures();
       case 'postMood':
         editor.entry.mood=editor.entry.mood===i?'':i;editor.dirty=true;
         document.querySelectorAll('.postMood button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.i===editor.entry.mood)));return;
@@ -343,16 +403,25 @@ const Postbook=(()=>{
       case 'postSee':{const [id,n]=i.split(':');return see(id,+n);}
       case 'postPrev':return see(viewer.id,viewer.n-1);
       case 'postNext':return see(viewer.id,viewer.n+1);
+      case 'postTopic':return topic();
+      case 'postLabel':return topic(i);
       case 'postCover':case 'postUncover':return setCover(a==='postCover');
       case 'postDownload':return exportStamp();
+      case 'postStory':
+        return PostShare.recap(Reel.story(list(),Reel.search(list(),query,today())));
+      case 'postTheme':
+        $('postFilter').value=query===i?'':i;
+        $('postFilter').dispatchEvent(new Event('input',{bubbles:true}));return;
       case 'postMore':limit+=20;$('postResults').innerHTML=albumGrid();paint();return;
-      case 'postEarlier':shown+=12;return render();
+      case 'postEarlier':return changePage(pageAt+1);
+      case 'postNewer':return changePage(pageAt-1);
     }
   }
   document.addEventListener('input',e=>{
     if(editor&&e.target.closest('#postForm'))editor.dirty=true;
     if(e.target.id==='postFilter'&&$('postResults')){
       query=e.target.value;limit=20;
+      document.querySelectorAll('[data-a=postTheme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.i===query)));
       $('postResults').innerHTML=albumGrid();paint();
     }
   });

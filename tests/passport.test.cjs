@@ -53,9 +53,9 @@ test('邮册 · 不接受伪日期、重复照片、异常 ID、外部路径和�
   assert.throws(()=>P.validate([memory('x'),memory('x')]),/格式/);
   assert.throws(()=>P.validate([memory('x',{photos:[p1]}),memory('y',{photos:[p1]})]),/格式/);
   assert.throws(()=>P.validate(Array(3001)),/3000/);
-  const many=Array.from({length:601},(_,n)=>memory('x'+n,{photos:[n.toString(16).padStart(32,'0')]}));
-  assert.throws(()=>P.validate(many),/600/);
-  P.validate(many.slice(0,600));
+  const many=Array.from({length:2000},(_,n)=>memory('x'+n,{photos:[0,1,2].map(i=>(3*n+i).toString(16).padStart(32,'0'))}));
+  P.validate(many);
+  assert.throws(()=>P.validate(many.concat(memory('x',{photos:['f'.repeat(32)]}))),/6000/);
 });
 test('邮册 · JSON 后再导入含照片 ZIP 可补回照片；重复导入不重复，行程重映射，冲突不覆盖',()=>{
   const source=[memory('x',{photos:[p1],mediaTag:'original',cover:p1})],target=[];

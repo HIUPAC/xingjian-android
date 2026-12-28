@@ -34,7 +34,7 @@ $jars = @(
     Find-XingjianJar 'com.squareup.okio' 'okio' '1.17.2'
 )
 $sources = Join-Path (Split-Path -Parent $PSScriptRoot) 'app\src\main\java\cn\xingjian\local'
-$names = @('SecureMiMo', 'AmapClient', 'GuideReader', 'AlertPlan', 'OfferQuery', 'WebFares', 'OpenInventory', 'BillTable', 'VisitAtlas', 'VisitEvidence', 'AlbumPdf')
+$names = @('SecureMiMo', 'AmapClient', 'GuideReader', 'AlertPlan', 'OfferQuery', 'WebFares', 'OpenInventory', 'BillTable', 'VisitAtlas', 'VisitEvidence', 'AlbumPdf', 'AlbumRules', 'FramePrint')
 $assets=Join-Path (Split-Path -Parent $PSScriptRoot) 'app\src\main\assets'
 $files = foreach ($name in $names) {
     Join-Path $sources "$name.java"

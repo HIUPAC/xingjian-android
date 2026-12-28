@@ -90,15 +90,7 @@ final class LocalPortrait {
             source = BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
             try (ByteArrayInputStream input = new ByteArrayInputStream(bytes)) {
                 int tag = new ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION,1);
-                switch (tag) {
-                    case 2 -> orientation.setScale(-1,1);
-                    case 3 -> orientation.setRotate(180);
-                    case 4 -> orientation.setScale(1,-1);
-                    case 5 -> { orientation.setRotate(90); orientation.postScale(-1,1); }
-                    case 6 -> orientation.setRotate(90);
-                    case 7 -> { orientation.setRotate(-90); orientation.postScale(-1,1); }
-                    case 8 -> orientation.setRotate(-90);
-                }
+                orient(orientation,tag);
             } catch (IOException ignored) { /* image has no readable EXIF */ }
         }
         if (source == null) throw new IOException();
@@ -129,7 +121,18 @@ final class LocalPortrait {
             square.recycle();
         }
     }
-    private static int sample(int w,int h,int longest) {
+    static void orient(Matrix orientation,int tag) {
+        switch (tag) {
+            case 2 -> orientation.setScale(-1,1);
+            case 3 -> orientation.setRotate(180);
+            case 4 -> orientation.setScale(1,-1);
+            case 5 -> { orientation.setRotate(90); orientation.postScale(-1,1); }
+            case 6 -> orientation.setRotate(90);
+            case 7 -> { orientation.setRotate(-90); orientation.postScale(-1,1); }
+            case 8 -> orientation.setRotate(-90);
+        }
+    }
+    static int sample(int w,int h,int longest) {
         if (w < 1 || h < 1 || Math.max(w,h) > 30000 || (long) w*h > 144000000L)
             throw new IllegalArgumentException();
         int step=1;

@@ -1,8 +1,11 @@
 'use strict';
-// Entries come from an explicit visit or an opted-in, qualified dwell receipt.
+// Entries come from an explicit visit, a qualified dwell receipt or a dated photo group.
 // A planned date, ticket, one location sample or a route never creates an entry.
 // Grouping is derived, so revisits, edits and backdated memories keep one stamp per city.
 const Passport=(()=>{
+  const MAX_PHOTOS=6000;
+  const frame=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&
+    p[0]>=0&&p[0]<=10&&p[1]>=0&&p[1]<=100&&p[2]>=1&&p[2]<=4;
   const moods=['雀跃','松弛','惊喜','感动','想念','疲惫','五味杂陈'];
   const key=name=>String(name||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/gu,'').replace(/^(.{2,})市$/u,'$1');
   const city=name=>String(name||'').trim().replace(/\s+/gu,' ').replace(/^(.{2,})市$/u,'$1');
@@ -25,6 +28,8 @@ const Passport=(()=>{
       unique.add(e.id);
       check(dateOK(e.date)&&typeof e.text==='string'&&e.text.length<=2000&&(e.mood===''||moods.includes(e.mood)));
       check(Array.isArray(e.photos)&&e.photos.length<=9&&(e.trip===undefined||e.trip===''||validId(e.trip)));
+      check(e.frames===undefined||Array.isArray(e.frames)&&e.frames.length===e.photos.length&&
+        e.frames.every(f=>f===null||frame(f)));
       check(e.automatic===undefined||typeof e.automatic==='boolean');
       check(e.anchor===undefined||pin(e.anchor));
       check(e.mediaTag===undefined||validId(e.mediaTag));
@@ -33,7 +38,7 @@ const Passport=(()=>{
       check(e.cover===undefined||e.photos.includes(e.cover));
       check(e.illustrated===undefined||typeof e.illustrated==='boolean');
     }
-    if(pictures.size>600)throw Error('邮册最多保留 600 张照片，请先做含照片的备份。');
+    if(pictures.size>MAX_PHOTOS)throw Error('邮册最多保留 '+MAX_PHOTOS+' 张照片，请先做含照片的备份。');
   }
   function groups(list=[]){
     const map=new Map();
@@ -49,7 +54,12 @@ const Passport=(()=>{
       g.first=g.items[g.items.length-1].date;
       g.last=g.items[0].date;
       g.dates=new Set(g.items.map(e=>e.date)).size;
-      g.cover=g.items.some(e=>e.illustrated)?'':g.items.find(e=>e.cover)?.cover||g.items.find(e=>e.photos.length)?.photos[0]||'';
+      let best=-1,photo='';
+      for(const e of g.items)e.photos.forEach((id,i)=>{
+        const f=e.frames?.[i],score=f?f[1]+(f[0]?8:0):0;
+        if(score>best){best=score;photo=id;}
+      });
+      g.cover=g.items.some(e=>e.illustrated)?'':g.items.find(e=>e.cover)?.cover||photo;
       return g;
     }).sort((x,y)=>y.last.localeCompare(x.last));
   }
@@ -87,6 +97,8 @@ const Passport=(()=>{
       if(empty&&e.photos.length){
         empty.photos=e.photos.slice();
         if(e.mediaTag)empty.mediaTag=e.mediaTag;
+        if(e.frames)empty.frames=e.frames.map(p=>p&&p.slice());
+        if(e.automatic)empty.automatic=true;
         if(e.cover)empty.cover=e.cover;
         if(e.illustrated)empty.illustrated=true;
         continue;
@@ -157,6 +169,6 @@ const Passport=(()=>{
     if(added.length)validate(entries);
     return {entries,added,done,skipped};
   }
-  return {key,city,photo,validate,groups,recall,portable,merge,since,dateOK,moods,receive,pin,connection};
+  return {MAX_PHOTOS,frame,key,city,photo,validate,groups,recall,portable,merge,since,dateOK,moods,receive,pin,connection};
 })();
 if(typeof module!=='undefined')module.exports=Passport;

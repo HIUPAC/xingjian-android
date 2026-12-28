@@ -7,3 +7,4 @@ gradlew.bat text eol=crlf
 *.woff2 binary
 *.idx binary
 *.csv text eol=lf
+*.tflite binary

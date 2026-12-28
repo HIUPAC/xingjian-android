@@ -1,0 +1,135 @@
+/* White paper, a short contact sheet and black ink. Only the photographs use colour. */
+body[data-page=lens]{background:#fff;padding-bottom:calc(34px + env(safe-area-inset-bottom))}
+body[data-page=lens] #top:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+body[data-page=lens] #top>:first-child{justify-self:start}
+body[data-page=lens] #top>:last-child{justify-self:end}
+#main .rollEntry{margin-top:0}
+#main .postAlbum .rollEntry{padding-inline:4px;margin-bottom:10px}
+#main .rollPage{width:100%;max-width:510px;margin:0 auto;padding:10px 3px;color:#000}
+.rollPage :is(h1,h2,p),.rollPage label,.letterMaker p,.letterMaker label{color:#000}
+.rollPage h1{margin:18px 0 9px;line-height:1.35;font-family:var(--hello);font-size:clamp(1.52rem,6.8vw,2.08rem);font-weight:var(--hello-w,600);letter-spacing:-.025em}
+.rollPage h2{margin:0;font-size:1.24rem}
+.rollPage p,.letterMaker p{line-height:1.68;margin:6px 0 15px;font-size:.96rem}
+.rollPrints{height:clamp(126px,22vh,187px);position:relative;display:flex;justify-content:center;align-items:center;margin:12px 0 28px}
+.rollPrints img{width:35%;height:85%;object-fit:cover;padding:5px 5px 12px;border:1px solid #0001;border-radius:5px;
+  background:#fff;flex:none;box-shadow:0 5px 16px #0001,0 1px 3px #0002;transform:rotate(-12deg);max-width:166px}
+.rollPrints img:nth-child(2){transform:translateY(-6%) rotate(1deg);margin:0 -5%;position:relative;z-index:1}
+.rollPrints img:last-child{transform:rotate(12deg)}
+.rollOptions{display:grid;margin-top:14px;padding:7px 0;border-block:1px solid #0002}
+#shell .rollPage label.check,#sheet .letterMaker label.check,.rollRow label{
+  display:flex;gap:12px;align-items:center;min-height:46px;padding:7px 0;margin:0;cursor:pointer;
+  font-size:.94rem;font-weight:500;line-height:1.5}
+#main .rollPage input[type=checkbox],#sheet :is(.rollPick,.letterMaker) input[type=checkbox]{
+  accent-color:#000;border-radius:6px;flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0;cursor:pointer}
+.rollPage .rollHint,.letterMaker p,.rollDetail p,.rollQueue p{font-size:.86rem;line-height:1.64}
+.rollPage .rollHint{margin:14px 0 19px}
+#rollAccess{margin:18px auto 21px}
+#rollAccess small{display:flex;align-items:center;justify-content:center;text-align:center;font-size:.77rem;color:#000;gap:6px;margin-top:10px}
+#rollAccess small svg{flex:none}
+.rollDetail{border-top:1px solid #0002;min-width:0}
+.rollDetail summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:52px;padding:10px 0;font-size:.9rem;line-height:1.5;font-weight:530}
+.rollDetail summary::-webkit-details-marker{display:none}
+.rollDetail summary:after{content:'';width:7px;height:7px;border-right:1.6px solid;border-bottom:1.6px solid;
+  margin-right:6px;transform:rotate(45deg);flex:none}
+.rollDetail[open] summary:after{transform:rotate(225deg)}
+.rollDates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rollDetail label{display:block;font-size:.83rem;min-width:0;margin-bottom:14px}
+#main .rollDetail input{width:100%;min-width:0;max-width:100%;font-size:.97rem;background:#fff;
+  border:1px solid #0003;padding:9px;min-height:46px;border-radius:14px;margin-top:4px}
+.rollDetail dl{margin:0 0 14px;font-variant-numeric:tabular-nums}
+.rollDetail dl>div,.rollEnd,.letterTools{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rollDetail dl>div{margin:5px 0;font-size:.88rem;line-height:1.6}
+.rollDetail dd{margin:0;font-weight:600}
+.rollEnd{border-top:1px solid #0002}
+#main .rollEnd button{padding:8px 0;font-size:.89rem;min-height:48px}
+.rollWaiting{margin:clamp(33px,14vh,145px) auto 36px;max-width:360px;text-align:center}
+.rollLens{display:inline-flex;align-items:center;justify-content:center;width:96px;height:96px;position:relative;border:1px solid #0001;border-radius:50%}
+.rollLens:after{content:'';position:absolute;inset:0;border-radius:50%;border-top:2px solid #000;transform:rotate(40deg)}
+@media(prefers-reduced-motion:no-preference){
+  .rollLens:after{animation:rollSpin 1.5s linear infinite}
+  @keyframes rollSpin{to{transform:rotate(400deg)}}
+}
+.rollWaiting progress{width:92%;height:6px;display:block;margin:24px auto 16px;accent-color:black;border:none;border-radius:8px;overflow:hidden}
+.rollWaiting progress::-webkit-progress-bar{background:#0002}
+.rollWaiting progress::-webkit-progress-value{background:#000;border-radius:8px}
+.rollWaiting #rollCount{font-variant-numeric:tabular-nums}
+.rollWins{margin:0 0 22px;text-align:center}
+.rollStamps{display:flex;align-items:center;justify-content:center;margin:20px 0 27px}
+#main .rollStamps button{background:none;border:0;box-shadow:none;padding:0;width:32%;max-width:140px;min-width:0;display:block;overflow:visible}
+#main .rollStamps button:only-child{width:46%;max-width:175px}
+.rollStamps .postPrint{width:100%;height:auto;display:block;transform:rotate(-6deg);filter:drop-shadow(0 3px 6px #0002)}
+.rollStamps button:nth-child(2) canvas{transform:rotate(4deg)}
+.rollStamps button:nth-child(3) canvas{transform:rotate(9deg)}
+.rollQueue{margin:12px 0}
+.rollQueue .between button{min-height:42px;padding-right:1px}
+.rollQueue .between+p{margin-top:2px}
+.rollRow{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #0002;gap:6px;min-height:82px}
+.rollRow label{flex:1;min-width:0}
+.rollRow label span{display:grid;gap:2px}
+.rollRow label b{font-size:1rem;overflow-wrap:anywhere}
+.rollRow label small{font-size:.775rem;color:#000;font-weight:400}
+#main .rollRow button{padding:6px 0 6px 6px;display:flex;min-height:54px;gap:5px;background:transparent;box-shadow:none;border:none;color:#000;flex:none}
+.rollRow img{width:clamp(35px,11vw,58px);aspect-ratio:1;object-fit:cover;border-radius:9px}
+.rollSave{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:#fffffff0;z-index:2}
+.rollSave[hidden]{display:none!important}
+.rollPick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#sheet .rollPick label{display:block;margin:0;position:relative;cursor:pointer}
+.rollPick img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.rollPick input{position:absolute;right:6px;bottom:6px;box-shadow:0 0 0 2px white}
+.rollPick label:has(input:not(:checked)) img{opacity:.54}
+.postClues{display:grid;gap:3px;margin-top:10px}
+.postClues small{font-size:.8rem;font-weight:560;color:#000}
+#main button.postAsk{display:flex;align-items:center;justify-content:flex-start;gap:7px;text-align:left;
+  border:0;padding:6px 0;min-height:42px;font-size:.86rem;font-weight:460;line-height:1.5;color:#000;background:none;box-shadow:none}
+.postAsk svg{flex:none}
+#main button.letterLink{margin:2px auto 0;display:flex;min-height:44px;font-size:.92rem}
+#sheet .postFull button{display:flex;margin:0 auto;min-height:44px;text-align:center}
+.letterFrame{position:relative;width:clamp(155px,30vh,338px);max-width:100%;margin:9px auto 13px}
+.letterFrame canvas{display:block;width:100%;height:auto;box-shadow:0 4px 18px #0002,0 0 0 1px #0001;background:#fff}
+.letterFrame canvas:not([data-ready]){opacity:.12}
+#letterError:not(:empty){position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#000}
+#sheet .letterTools{justify-content:center;gap:12px;margin:0 auto 6px}
+#sheet .letterTools button{min-height:42px;font-weight:520}
+#sheet .letterMaker p{margin:0 0 4px}
+#sheet:has(#letterPreview) .foot button{font-size:.91rem;gap:6px;padding-inline:9px}
+@media(max-width:365px){
+  #main .rollEntry{padding-inline:6px;gap:4px}
+  .rollEntry span{gap:5px;font-size:.91rem}
+  .rollEntry span:last-child{font-size:.76rem}
+  #main .rollRow button img:nth-child(2){display:none}
+  .rollDates{grid-template-columns:minmax(0,1fr);gap:0}
+  #sheet:has(#letterPreview) .foot svg{display:none}
+}
+@media(prefers-reduced-transparency:reduce){.rollSave{background:#fff}}
+
+.postThemes{display:flex;align-items:center;gap:8px;overflow:auto;padding:2px 0 9px;scrollbar-width:none}
+.postThemes::-webkit-scrollbar{display:none}
+#main .postThemes button{flex:none;min-height:42px;padding:6px 15px;white-space:nowrap;
+  background:#fff;color:#000;font-size:.86rem;box-shadow:inset 0 0 0 1px #0002;border:none}
+#main .postThemes button[aria-pressed=true]{color:#fff;background:#000}
+.postMatches{text-align:left;margin-top:10px}
+.postMatches p{font-size:.88rem}
+#main .postMatch{display:flex;align-items:center;justify-content:flex-start;padding:11px 0;width:100%;
+  border-radius:0;border:0;border-top:1px solid #0002;box-shadow:none;background:none;text-align:left;gap:16px;color:#000}
+.postMatch span:first-child{display:flex;align-items:center;padding-right:0}
+.postMatch img{border-radius:10px;border:2px solid #fff;width:clamp(44px,14vw,72px);aspect-ratio:1;object-fit:cover}
+.postMatch img+img{margin-left:-24px}
+.postMatch span:nth-child(2){flex:1;display:grid;gap:5px;min-width:0}
+.postMatch b{font-size:1.03rem;overflow-wrap:anywhere}
+.postMatch small{font-size:.81rem;color:#000}
+@media(max-width:350px){#main .postMatch{gap:9px}.postMatch img:nth-child(3){display:none}}
+
+#letterPicker{padding:5px 0 8px}
+#letterPicker .letterTools{margin-top:10px}
+#letterPicker .letterGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#sheet .letterGrid button{display:block;position:relative;width:100%;min-width:0;min-height:0;
+  aspect-ratio:1;padding:0;border:none;box-shadow:none;overflow:hidden;border-radius:12px}
+.letterGrid img{display:block;object-fit:cover;width:100%;height:100%}
+.letterGrid button[aria-pressed=true] img{opacity:.76}
+.letterGrid button b:not(:empty){position:absolute;bottom:4px;right:4px;color:#fff;background:#000;
+  font-size:13px;border:1px solid #fff;border-radius:50%;width:22px;height:22px;display:grid;place-items:center}
+.postHighlights{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 6px;margin:8px 0}
+.postHighlights p{margin:0;line-height:1.5;font-size:.83rem}
+#main .postHighlights button{font-size:.83rem;padding:8px 0;min-height:44px}

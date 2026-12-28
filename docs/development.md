@@ -47,7 +47,23 @@ Java 断言需先构建应用填充 Gradle 缓存，在 Windows 下指定本机 
 - [离线数据、实现边界及重建步骤](footprints.md)。常规构建无需 Python 或自行下载地图。新增测试：`tests/footprints.test.cjs`、`tests/ui.cjs` 中的「足迹」「纪念册」、`VisitAtlasTest`、`VisitEvidenceTest`、`AlbumPdfTest`，均已接入上方回归命令。
 - 发布前使用隔离的 Android 设备：从上一版覆盖安装；拒绝权限时不能开始服务；测试枢纽、快速移动、普通停留、切后台、停止、回到前台以及重新打开不重复盖章；核验 PDF 在文件选择器取消、成功保存及重新打开。模拟器输入仅用于检查行为，不能证明真机在所有城市、省电模式或地下交通场景的准确率。
 
+## 6.3 相册整理和本机画面识别
+
+- `AlbumController.java` 管理一次用户授权、可取消的前台任务与明信片分享。`AlbumSource.java` 仅读取已授权的媒体；`AlbumEngine.java` 安排元数据预读、图像解码、去重、识别和暂存。`AlbumIndex.java` 是可删除的 SQLite 索引，没有照片路径。
+- `AlbumRules.java` 负责相机日期校验和按城市分组的滑动时间窗，`FramePrint.java` 用四段指纹和小图复核近重复。`SceneReader.java` 读取 APK 内随包提供的量化模型。模型出错仍可按 EXIF 整理，不转发网络。
+- `reel.js` 对照到访、换乘和当前行程，合并、回滚并按主题检索。`lens.js` 提供权限、核对及结果页；`postshare.js` 仅向系统分享面板传递预览过的一张 JPEG。相册权限与实时定位服务分开。
+- 运行 `node --test tests/reel.test.cjs tests/passport.test.cjs`，以及本页的 UI 测试和 `tests/run-native.ps1`。用 [受控样本和 Android 复现实验](album.md#复现实验) 检验跨日、部分授权、断网、重复整理、撤回和隐私。运行中的应用不读取仓库的测试目录。
+
+## 6.3.0 发布检查
+
+- `node --test --test-concurrency=3 "tests/*.cjs"`：238 项通过，0 项跳过，覆盖行程、订单、账本、足迹、拍摄日期检索、照片选择、主题制卡与窄屏翻页等。
+- `tests/run-native.ps1`：13 组主机 JVM 离线检查通过，合计 48,042 条断言。这里包括大量自动生成的边界和对照用例，不等于 48,042 个真实用户或地点。
+- Android Debug、Release 编译及 `:app:lintRelease` 完成。Lint 为 0 个错误、10 个警告，主要涉及目标版本、依赖版本、原有 WebView 配置、兼容性及无障碍提示。测试结果不等于所有真机兼容。
+- Android 15 模拟器飞行模式的相册用例与计时见 [复现实验](album.md#复现实验)。线下试用可以按[试用清单](field-test.md)进行，两种数据分开记录。
+
 ## 第三方说明
+
+- Google LiteRT Android 和 EfficientNet-Lite0 INT8 画面分类模型：Apache-2.0。见 [scene-notices.txt](../app/src/main/assets/scene-notices.txt)、[模型与校验值](album.md#画面识别)。
 
 - 离线足迹地图：Natural Earth、GeoNames、OurAirports、chinese-railway-gtfs 和 © OpenStreetMap contributors。[许可、来源和派生数据说明](footprints.md#数据来源与许可)。
 
