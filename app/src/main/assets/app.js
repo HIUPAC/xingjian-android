@@ -28,6 +28,7 @@ function toast(text) {
 }
 function requireThat(test,msg){if(!test)throw Error(msg);}
 function show(title,body,footer='') {
+  Voice.cancel();
   const opening=$('overlay').hidden;
   if($('postForm')||$('sheet').querySelector('[data-a="mergeBackup"]'))cleanDraft();
   if($('cbActive')&&!body.includes('id="cbActive"'))Cashbook.reset();
@@ -326,8 +327,9 @@ window.nativeResult=(event,payload)=>{
       if(exists)remember();
       storedText=payload;paste(!exists);suggestCity();toast('已识别 '+payload.length+' 字，请核对后提取地点。');return;
     }
-    if(event==='speech')return ai(payload.slice(0,4000));
-    if(event==='config'){if(tab==='market')Market.changed();else if(tab==='settings')render();toast(configHint());return;}
+    if(event==='microphone')return toast(payload);
+    if(event==='voice'||event==='voiceLevel')return Voice.receive(event,payload);
+    if(event==='config'){if(tab==='market')Market.changed();else if(tab==='settings'||tab==='ai'){if(tab==='ai')close();render();}toast(configHint());return;}
     if(event==='mapConfig'){
       if($('query'))searchSheet(val('query'),target,val('region'));
       else if($('progress'))routing();else render();
@@ -484,18 +486,19 @@ JourneyGlass.onCopy(id=>Market.action('mkCopy',id));
 document.addEventListener('click',async e=>{
   if(e.target===$('overlay'))return dismissSheet();
   const b=e.target.closest('[data-a]');if(!b||b.hasAttribute('data-merge'))return;
-  // 分享、语音和识图回调只写草稿，脚本触发的点击不能提交模型请求。
-  if(!e.isTrusted&&(/^(post|trail|memo|roll|letter|mk|way|face|locCheck|cb|portableYes)/.test(b.dataset.a)||['rideDidi','railApp','navHere','navLeg','navDrive','navigate','wkSite','ask','aiImport','send','wkAskOK','wkCalendarOK','wkCalendarFile','wkShareOK','wkSite','chgFetch','exportYes','advAsk','chgAsk','ordScan','ntSave','ntExact','ntGrant','ntChannel','fareGo','fareCheckout','fareScan'].includes(b.dataset.a)))return;
+  // 语音直发只认原生录音的一次性授权。分享、听写和识图仅填入草稿。
+  if(!e.isTrusted&&(/^(post|trail|memo|roll|letter|mk|way|face|locCheck|cb|portableYes)/.test(b.dataset.a)||['voice','key','rideDidi','railApp','navHere','navLeg','navDrive','navigate','wkSite','ask','aiImport','send','wkAskOK','wkCalendarOK','wkCalendarFile','wkShareOK','wkSite','chgFetch','exportYes','advAsk','chgAsk','ordScan','ntSave','ntExact','ntGrant','ntChannel','fareGo','fareCheckout','fareScan'].includes(b.dataset.a)))return;
   try{await handle(b.dataset.a,b.dataset.i||'',b);}catch(err){toast(err.message||'操作失败，请检查填写内容。');}
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='guide')storedText=e.target.value;
   if(e.target.id==='question'){
     composer=e.target.value;$('chatGo').innerHTML=goButton();
-    e.target.style.height='auto';e.target.style.height=Math.min(100,e.target.scrollHeight)+'px';
+    fitQuestion();
   }
 });
 window.appBack=()=>{
+  if(Voice.cancel())return true;
   if(Regions.dismiss())return true;
   if(!$('overlay').hidden){dismissSheet();return true;}
   if(tab==='lens'){Lens.back();return true;}

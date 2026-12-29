@@ -33,7 +33,7 @@ const names={
   paragraph:'text-align-start',currency:'banknote',snow:'snowflake',message:'messages-square',
   camera:'camera',fileText:'file-text',table:'table-properties',invoice:'file-spreadsheet',eraser:'eraser',
   cardPay:'credit-card',basket:'shopping-bag',drama:'drama',receiptPlus:'receipt-cent',
-  mail:'mail',bellRing:'bell-ring',dot:'dot',sun:'sun',backpack:'backpack',folderPlus:'folder-plus',
+  mail:'mail',bellRing:'bell-ring',dot:'dot',sun:'sun',backpack:'backpack',folderPlus:'folder-plus',keyboard:'keyboard',
 };
 const num=n=>+Number(n).toFixed(5);
 function shape([tag,a]){

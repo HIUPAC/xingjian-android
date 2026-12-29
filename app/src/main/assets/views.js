@@ -9,6 +9,7 @@ function render(reset=false){
   if(!t&&['bag','detail','ledger'].includes(tab))tab='plan';
   const chat=tab==='ai',explore=tab==='explore',home=tab==='plan',mine=tab==='mine',orders=tab==='orders';
   const oldPage=document.body.dataset.page;
+  if(oldPage==='ai')Voice.cancel();
   if(oldPage==='lens'&&tab!=='lens')Lens.depart();
   if(oldPage==='guide'&&tab!=='guide')Guidance.dispose();
   const before=Motion.snapshot();
@@ -93,6 +94,7 @@ function settings(){
     <details class="quietFold"><summary>隐私与联网${icon('down',17)}</summary>
       <p>城市邮册保存在本机，不包含原图路径或精确定位。照片按最长边 1600 像素压缩，去除原始元数据。文字备份不含照片；换机前请导出含照片的 ZIP。卸载会清除本机记录。</p><p>行程、订单、账目和手填报价保存在手机上。导出备份是明文，含个人资料和手填报价，请妥善保管。头像只存于本机，不随备份导出。</p>
       <p>订单和账单默认由本机 ML Kit 识别，原图不进备份。只有在账本中预览并明确同意后，才将所选的一张压缩图片（含未遮挡的信息）发给小米 MiMo；文件导入不读取支付账户。识别组件可能联网发送使用与性能指标。打开第三方平台后，由你核对价格和确认支付。</p>
+      <p>语音只在助手前台录制，每次最长 60 秒。录音中左滑取消，不会上传。听写、转文字或松开发送，会把本次音频交给小米 MiMo 转写；只有发送才会继续提问。录音不保存在手机文件或备份中，已发出的请求可能计费。</p>
       <p>发送对话时，问题、最近 6 条对话、旅行偏好和关联行程会发给小米 MiMo。攻略提取使用文字和城市。行程调整按页面所示发送当日资料。请求可能计费。</p>
       <p>本机输入的密钥加密保存。地图与预报直连高德。开启天气提醒后会联网查询临近出发的城市，关闭后清除天气缓存。</p>
       <p>综合查价会按所选品类向途牛（如已连接）、同程、Kiwi.com、Brek、JTR 发送必要的城市、日期、人数、儿童年龄和商品条件；外币参考价使用欧洲央行汇率。网页查价会读取同程公开页，查票种还会向去哪儿发送景区名。核对规格和预订时会打开对应平台的商品页。不会使用浏览器现有登录信息抓取报价。</p>
@@ -100,7 +102,7 @@ function settings(){
       <p>地区联想在本机完成。点「高德核对」才会将所填地址发给高德核对地区。高德定位仅在你开启时使用。坐标发送给高德进行转换和地址解析，步行引导期间会更新位置。步行引导切到后台停止，不写入备份和对话。</p><p>自动记录需要单独开启。通过系统前台服务在锁屏或切到后台时继续判断，通知栏可以停止。离线识别到访城市，只保存城市和日期，不保存或上传定位轨迹。手动地图标注只保存约 0.1° 的位置。纪念册 PDF 可能包含个人照片和日记，请保存在可信位置。</p>
       <p>「从相册找回足迹」只在你发起时读取已授权的本机原图和照片位置，在手机上整理，不联网识图。邮册保留压缩副本，不会删除相册原图。可以在整理页清除扫描索引、管理系统权限，或在城市记忆中删除副本。系统分享只发送自己预览并选择的明信片。</p>
       ${btn('getKey','高德 Key 申请说明','external','plain mini')}</details>
-    <div class="about">${face()} 行笺　6.3.1</div></section>`;
+    <div class="about">${face()} 行笺　6.4.0</div></section>`;
 }
 function dashboard(){
   const t=trip(),d=day(),q=d.draft,p=current(),out=d.dirty?null:p?.plan;

@@ -2,7 +2,7 @@
 
 **把旧相册整理成一册可以翻、可以寄的城市邮票。** 行笺是一款面向周末出游和短途旅行的 Android 应用。出发前排日期、比费用，路上看订单、记账，回家后从照片找回去过的城市。没有提前建行程，也可以从一张地图开始。
 
-**[下载行笺 6.3.1 APK](https://github.com/HIUPAC/xingjian-android/releases/download/v6.3.1/Xingjian-6.3.1.apk)**　·　[更新说明与 SHA-256](https://github.com/HIUPAC/xingjian-android/releases/tag/v6.3.1)　·　[使用指南](docs/guide.md)　·　[相册算法与实测](docs/album.md)　·　[两分钟演示](docs/field-test.md)　·　[从源码构建](#从源码构建)
+**[下载行笺 6.4.0 APK](https://github.com/HIUPAC/xingjian-android/releases/download/v6.4.0/Xingjian-6.4.0.apk)**　·　[更新说明与 SHA-256](https://github.com/HIUPAC/xingjian-android/releases/tag/v6.4.0)　·　[使用指南](docs/guide.md)　·　[语音操作](docs/guide.md#用语音问行笺助手)　·　[相册算法与实测](docs/album.md)　·　[两分钟演示](docs/field-test.md)　·　[从源码构建](#从源码构建)
 
 Android 8.0 及以上。**整理相册、识别画面、点亮地图、生成邮票和排版纪念册都在手机上完成。** 不用注册账号、部署服务器或填写 API Key。
 
@@ -13,6 +13,18 @@ Android 8.0 及以上。**整理相册、识别画面、点亮地图、生成邮
 </p>
 
 *相册功能截图取自 Android 15 测试设备。为了不展示个人照片，测试把已知日期、地点写入插画副本。城市依据元数据判定，插画不代表当地实景。安装包不会创建示例行程或到访记录。*
+
+## 6.4 · 说出你想去哪儿
+
+打开 **问 AI**，按住说话，例如「周六上午到南京，周日下午回，带老人，少走台阶」。**原地松开**直接问小米，**左滑松开**丢弃录音，**右滑松开**只出文字。车次和地名容易听错，想核对再发也可以轻点一下，讲完点「完成听写」。
+
+<p>
+  <img src="docs/screens/voice-assistant.png" width="31%" alt="行笺助手，中央按住说话，右侧切换键盘">
+  <img src="docs/screens/voice-hold.png" width="31%" alt="按住时显示录音时间、音量和两侧的滑动区">
+  <img src="docs/screens/voice-edit.png" width="31%" alt="滑到右侧后转文字区域高亮，松手只转写">
+</p>
+
+语音需要联网。录音先留在内存中。原地或右滑松手、轻点听写后选择「完成听写」，才会将有效录音发给小米。直接提问还会发送文字与相关行程上下文。**转写和对话可能分别计费。** 两者共用手机中保存的小米 MiMo API Key。同签名直接更新即可，首次使用点助手标题下的「设置小米 MiMo」。不配置也可以用本地行程和相册。上图来自 Android 15 断网测试，未录入人声。
 
 ## 从一次周末旅行开始
 
@@ -80,6 +92,7 @@ Android 8.0 及以上。**整理相册、识别画面、点亮地图、生成邮
 | 端侧视觉 | Java、LiteRT 1.4.2、EfficientNet-Lite0 INT8、ML Kit 中文文字识别 | 量化模型在 CPU 上识别画面，配合清晰度和曝光选图；文字识别用于订单和账单。城市归属与内容识别分开。 |
 | 交互和排版 | HTML、CSS、JavaScript、Canvas 2D、WebGL、Java 流式 PDF 写入器 | 行程、邮册、离线地图、邮票、明信片与 PDF。主体界面是本地 HTML 和 JavaScript，非远程网页。 |
 | 导航与图标组件 | React 19、UI SDK、Lucide、esbuild、Tailwind CSS | 构建液态玻璃导航与本地图标资源，保留无 WebGL 时的显示路径。 |
+| 语音助手 | Java、AudioRecord、Android Keystore、JavaScript Pointer Events、HTTPS | 前台采集单声道 PCM，按实际音量更新波形；小米 MiMo 负责在线转写和对话。原始录音和 API Key 不进入页面。 |
 | 联网与解析 | Java、OkHttp、Jsoup | 调用可选的第三方服务、解析可访问的网页。相册整理不走此链路。 |
 | 工程和测试 | Gradle / Groovy、Node.js、Playwright、Java、Python、PowerShell | 构建、签名、移动视口回归、算法测试、地理数据预处理、相册实验与发布检查。 |
 
@@ -101,7 +114,7 @@ Android 8.0 及以上。**整理相册、识别画面、点亮地图、生成邮
 
 ## 安装、备份和隐私
 
-- 下载 Release 里的 `Xingjian-6.3.1.apk`，不是源码压缩包。建议更新 Android System WebView。Windows 可用 `Get-FileHash .\Xingjian-6.3.1.apk -Algorithm SHA256` 对照同页的 `SHA256SUMS.txt`。
+- 下载 Release 里的 `Xingjian-6.4.0.apk`，不是源码压缩包。建议更新 Android System WebView。Windows 可用 `Get-FileHash .\Xingjian-6.4.0.apk -Algorithm SHA256` 对照同页的 `SHA256SUMS.txt`。
 - 相册整理不要求实时定位。精确坐标与相机时间只用于本机判断，邮册保存城市、日期、粗略时段、主题及重新编码的照片副本，副本不带原始 EXIF。应用私有索引可以单独清除。照片本身可能拍到人脸和住址，分享前请核对。
 - 当前邮册上限为 6000 张照片、3000 条记忆，文字和索引引用等主数据合计上限 4 MiB。照片副本长边不超过 1600 像素，**不是原片备份**。换手机或卸载前，在「我的 → 设置 → 导出本机备份」保存含照片 ZIP。备份未加密，请自行保管。
 

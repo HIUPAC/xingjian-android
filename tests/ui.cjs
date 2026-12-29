@@ -44,7 +44,12 @@ function installMock(initiallyConfigured) {
     locateArea(id){mock.areaOnly=id;},stopArea(id){mock.areaStopped=id;},
     position(id,follow){mock.locating={id,follow};},stopPosition(){mock.positionStopped=true;},
     navigate(from,to,mode){mock.nav={from,to,mode};},copy(text){mock.copied=text;},photo(){mock.photo=true;},
-    speech(){mock.speech=true;},
+    hasMicrophoneAccess(){return mock.mic!==false;}, microphone(){mock.permission=true;},
+    voiceStart(id){mock.voice=id;mock.voiceStarts=(mock.voiceStarts||0)+1;},
+    voiceTap(id){mock.tap=id;this.voiceStart(id);},
+    voiceFinish(id,mode,template){(mock.finishes||=[]).push({id,mode,template});},
+    voiceDrop(id){(mock.drops||=[]).push(id);},
+    askVoice(id){(mock.questions||=[]).push(id);},
     stopAI(){mock.stops++;window.nativeResult('failure','已停止');},
     load() {
       const raw = localStorage.getItem(key) || '';
@@ -105,7 +110,10 @@ function regression(name, body, {configured = false, width = 390, height = 844} 
           (i === undefined ? '' : '[data-i="' + i + '"]') + ':visible').first();
         await target.tap();
       }
-      const fill = (id, value) => $('#' + id).fill(String(value));
+      const fill = async (id, value) => {
+        if (id==='question' && !await $('#question').count()) await click('chatType');
+        return $('#' + id).fill(String(value));
+      };
       async function text(selector, pattern) {
         const target = $(selector).first();
         await target.waitFor({state:'visible'});
@@ -247,9 +255,13 @@ regression('分享、截图和文件只生成导入草稿，点击 MiMo 提取�
 regression('快捷提问、语音和照片翻译仅填入输入框，用户点击后发送编辑后的文字',async({page,click,$,fill,text})=>{
   await click('createAI');
   assert.match(await $('#question').inputValue(),/帮我创建/);
-  await fill('question','');await click('voice');
-  assert.ok(await page.evaluate(()=>mockAndroid.speech));
-  await page.evaluate(()=>nativeResult('speech','一段语音草稿'));
+  await fill('question','');await click('chatSpeak');await click('voice');
+  assert.ok(await page.evaluate(()=>mockAndroid.voice));
+  await page.evaluate(()=>nativeResult('voice',mockAndroid.voice+'|listening|'));
+  await text('#voiceLine',/正在听写/);
+  await $('[data-record=done]').tap();
+  assert.equal(await page.evaluate(()=>mockAndroid.finishes.at(-1).mode),'done');
+  await page.evaluate(()=>nativeResult('voice',mockAndroid.voice+'|draft|一段语音草稿'));
   assert.equal(await $('#question').inputValue(),'一段语音草稿');
   await click('translate');
   assert.ok(await page.evaluate(()=>mockAndroid.photo));
@@ -264,6 +276,183 @@ regression('快捷提问、语音和照片翻译仅填入输入框，用户点�
   assert.match(prompts[0],/请只翻译 Arrival/);
   assert.doesNotMatch(prompts[0],/语音草稿|14:00/);
 },{configured:true,width:320,height:480});
+// Use Chrome's touch input, not DOM-dispatched events, to exercise real capture and release.
+async function pressVoice(page){
+  const button=page.locator('.holdVoice');
+  await button.waitFor({state:'visible'});
+  const box=await button.boundingBox();
+  const session=await page.context().newCDPSession(page);
+  const x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2);
+  const touch=(type,delta=0,dy=0)=>session.send('Input.dispatchTouchEvent',{type,
+    touchPoints:type==='touchMove'||type==='touchStart'?[{x:x+delta,y:y+dy}]:[]});
+  await touch('touchStart');
+  const id=await page.evaluate(()=>mockAndroid.voice);
+  await page.evaluate(id=>nativeResult('voice',id+'|listening|'),id);
+  return {id,async move(dx,dy=0){
+      await touch('touchMove',dx,dy);
+      // Pointer moves are coalesced per frame; wait for the WebView to paint
+      // the selection instead of sampling the preceding position.
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    },
+    async finish(cancel=false){await touch(cancel?'touchCancel':'touchEnd');await session.detach();}};
+}
+regression('语音 · 进助手不启动麦克风，按住时录音失败不因松手重启',async({page,click,$,text})=>{
+  await click('ai');await page.waitForTimeout(360);
+  await text('.chatModel',/小米 MiMo/);
+  assert.equal(await page.evaluate(()=>mockAndroid.voiceStarts),undefined);
+  assert.equal(await page.evaluate(()=>mockAndroid.permission),undefined);
+  const press=await pressVoice(page);
+  await page.evaluate(id=>nativeResult('voice',id+'|error|麦克风被占用'),press.id);
+  await press.finish();
+  await text('#toast',/麦克风被占用/);
+  assert.equal(await $('#voicePanel').count(),0);
+  assert.equal(await page.evaluate(()=>mockAndroid.voiceStarts),1);
+  assert.equal(await page.evaluate(()=>mockAndroid.finishes),undefined);
+  await click('chatType');await $('#question').fill('保留文字');
+  assert.equal(await $('.holdVoice').count(),0);
+  await page.evaluate(id=>nativeResult('voice',id+'|ask|旧内容'),press.id);
+  assert.equal(await $('#question').inputValue(),'保留文字');
+  assert.equal(await page.evaluate(()=>mockAndroid.questions),undefined);
+},{configured:true});
+regression('语音 · 横屏大字也能辨认两个滑动区，抬手前可以改主意',async({page,click,$,text})=>{
+  await click('ai');await page.waitForTimeout(350);
+  await page.evaluate(()=>document.documentElement.style.fontSize='22px');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const press=await pressVoice(page);await press.move(-110,-28);
+  await text('#voiceLine',/松开取消/);
+  await press.move(110,-28);await text('#voiceLine',/转文字/);
+  await page.evaluate(id=>nativeResult('voiceLevel',id+'|55980|42'),press.id);
+  assert.ok(await page.evaluate(()=>{
+    const rect=q=>document.querySelector(q).getBoundingClientRect();
+    const left=rect('.voiceLeft'),right=rect('.voiceRight');
+    return rect('.voiceTime').top>=0&&rect('#voiceDetail').bottom<Math.min(left.top,right.top)
+        &&left.right<right.left&&Math.max(left.bottom,right.bottom)<innerHeight
+        &&document.documentElement.scrollWidth===innerWidth;
+  }));
+  await press.move(0,0);await text('#voiceLine',/松开发送/);
+  await press.move(-110,-10);await press.finish();
+  assert.equal(await $('#voicePanel').count(),0);
+  assert.equal(await page.evaluate(()=>mockAndroid.finishes),undefined);
+},{configured:true,width:640,height:300});
+regression('语音 · 中间松手只提问一次，长响应不借用普通发送权限',async({page,click,$,text})=>{
+  await click('ai');
+  await $('.holdVoice').evaluate(e=>e.getAnimations().forEach(a=>a.finish()));
+  await page.waitForTimeout(330);
+  const press=await pressVoice(page);
+  await text('#voiceLine',/松开发送/);
+  await page.evaluate(id=>nativeResult('voiceLevel',id+'|3010|95'),press.id);
+  await text('#voiceClock',/00:03/);
+  assert.notEqual(await $('#voiceMeter i').nth(17).evaluate(e=>e.style.transform),'');
+  await page.waitForTimeout(385);
+  await press.finish();
+  await text('#voiceLine',/正在转写/);
+  const done=await page.evaluate(()=>mockAndroid.finishes);
+  assert.equal(done.length,1);
+  assert.equal(done[0].mode,'ask');
+  assert.match(done[0].template,/"提问":""}$/);
+  assert.equal(await page.evaluate(()=>mockAndroid.prompts.length),0);
+  await page.evaluate(id=>{
+    nativeResult('voice',(id+1)+'|ask|其他录音');
+    nativeResult('voice',id+'|ask|去杭州 | <script>throw 1</script>');
+    nativeResult('voice',id+'|ask|重复到达');
+  },press.id);
+  await text('.bubble',/杭州 \| <script>/);
+  assert.equal(await $('.bubble script').count(),0);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.questions),[press.id]);
+  assert.equal(await page.evaluate(()=>mockAndroid.prompts.length),0);
+  await page.evaluate(()=>nativeResult('failure','连接失败'));
+  assert.match(await $('#question').inputValue(),/杭州/);
+  assert.equal(await $('#voicePanel').count(),0);
+},{configured:true});
+regression('语音 · 转写期间偏好改变时降级成草稿，不发送变化后的上下文',async({page,click,$,text})=>{
+  await click('ai');await page.waitForTimeout(350);
+  const p=await pressVoice(page);await page.waitForTimeout(390);await p.finish();
+  await text('#voiceLine',/正在转写/);
+  await page.evaluate(id=>{
+    db.profile.taste='无障碍路线';
+    nativeResult('voice',id+'|ask|博物馆周末怎么安排？');
+  },p.id);
+  assert.equal(await $('#question').inputValue(),'博物馆周末怎么安排？');
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.drops),[p.id]);
+  assert.equal(await page.evaluate(()=>mockAndroid.questions),undefined);
+  assert.equal(await page.evaluate(()=>mockAndroid.prompts.length),0);
+  await text('#toast',/草稿/);
+},{configured:true});
+regression('语音 · 左滑丢弃、右滑只听写、取消手势与返回都不误发',async({page,click,$,text,fill})=>{
+  await click('ai');await page.waitForTimeout(330);
+  const a=await pressVoice(page);await a.move(-76,-45);await text('#voiceLine',/松开取消/);
+  await a.finish();
+  await page.evaluate(id=>nativeResult('voice',id+'|ask|滞后文字'),a.id);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.drops),[a.id]);
+  assert.equal(await page.evaluate(()=>mockAndroid.finishes),undefined);
+  const b=await pressVoice(page);await b.finish(true);
+  assert.equal(await $('#voicePanel').count(),0);
+  const c=await pressVoice(page);await page.evaluate(()=>appBack());await c.finish();
+  assert.equal(await $('#voicePanel').count(),0);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.drops),[a.id,b.id,c.id]);
+  const d=await pressVoice(page);await d.move(78,-41);await text('#voiceLine',/松开转文字/);
+  await d.finish();
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.finishes),[{id:d.id,mode:'edit',template:''}]);
+  await page.evaluate(id=>nativeResult('voice',id+'|draft|杭州|两天'),d.id);
+  assert.equal(await $('#question').inputValue(),'杭州|两天');
+  await page.keyboard.insertText('，周末');
+  assert.equal(await $('#question').inputValue(),'杭州|两天，周末');
+  assert.equal(await page.evaluate(()=>mockAndroid.questions),undefined);
+  assert.equal(await page.evaluate(()=>mockAndroid.prompts.length),0);
+  await $('#question').tap();
+  await fill('question','杭州三天');await click('ask');
+  const prompts=await page.evaluate(()=>mockAndroid.prompts);
+  assert.equal(prompts.length,1);
+  assert.match(prompts[0],/杭州三天/);
+  assert.doesNotMatch(prompts[0],/滞后文字|两天/);
+},{configured:true,width:320,height:640});
+regression('语音 · 点按听写不会吃到松手点击，超时、后台与回调乱序不发出',async({page,click,$,text})=>{
+  await click('ai');await click('voice');
+  const id=await page.evaluate(()=>mockAndroid.voice);
+  await page.evaluate(id=>{
+    nativeResult('voice',id+'|listening|');
+    nativeResult('voiceLevel',id+'|55000|30');
+  },id);
+  await text('#voiceDetail',/剩余 5 秒/);
+  await page.evaluate(id=>nativeResult('voice',id+'|limit|'),id);
+  await text('#voiceLine',/录满/);
+  assert.deepEqual(await page.evaluate(()=>mockAndroid.finishes.map(x=>x.mode)),['tap']);
+  await $('[data-record=done]').tap();await text('#voiceLine',/正在转写/);
+  await $('[data-record=cancel]').tap();
+  await page.evaluate(id=>nativeResult('voice',id+'|draft|未确认的文字'),id);
+  assert.equal(await $('#question').count(),0);
+  await click('voice');
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  assert.equal(await $('#voicePanel').count(),0);
+  await click('voice');
+  await page.evaluate(()=>nativeResult('voice',mockAndroid.voice+'|error|没听到声音'));
+  await text('#toast',/没听到声音/);
+  assert.equal(await page.evaluate(()=>mockAndroid.questions),undefined);
+  assert.equal(await page.evaluate(()=>mockAndroid.prompts.length),0);
+  await click('chatType');await $('#question').fill('我在编辑');
+  await page.evaluate(()=>nativeResult('voice',mockAndroid.voice+'|draft|过期回调'));
+  assert.equal(await $('#question').inputValue(),'我在编辑');
+},{configured:true,width:320,height:480});
+regression('语音 · 缺少密钥或权限只做准备，脚本不能触发录音',async({page,click,$,text})=>{
+  await click('ai');await text('.chatModel',/设置小米/);
+  await $('.holdVoice').evaluate(el=>{
+    el.dispatchEvent(new PointerEvent('pointerdown',{isPrimary:true,bubbles:true}));
+    el.click();
+  });
+  assert.equal(await page.evaluate(()=>mockAndroid.settingsOpened),0);
+  await click('voice');assert.equal(await page.evaluate(()=>mockAndroid.settingsOpened),1);
+  await page.evaluate(()=>{mockAndroid.mic=false;mockAndroid.configure(true);});
+  await click('voice');assert.equal(await page.evaluate(()=>mockAndroid.permission),true);
+  await page.evaluate(()=>{mockAndroid.mic=true;nativeResult('microphone','已授权');});
+  assert.equal(await page.evaluate(()=>mockAndroid.voiceStarts),undefined);
+  assert.equal(await $('#voicePanel').count(),0);
+  await $('.holdVoice').focus();await page.keyboard.press('Enter');
+  assert.ok(await page.evaluate(()=>mockAndroid.tap));
+  await page.keyboard.press('Escape');
+  assert.equal(await $('#voicePanel').count(),0);
+  assert.equal(await page.evaluate(()=>mockAndroid.prompts.length),0);
+});
+
 regression('无密钥与保存冲突时保护原记录',async({page,click,fill,text,openTrip})=>{
   await openTrip('杭州','周末');await click('tripTools');await click('ai');await fill('question','推荐去哪里');await click('ask');
   assert.equal(await page.evaluate(()=>mockAndroid.settingsOpened),1);await click('back');
@@ -558,8 +747,12 @@ regression('小屏首屏、底栏和新对话不溢出，首次打开看得到�
   await fits();await click('tab','orders');await fits();await click('tab','mine');await fits();
   await click('tab','plan');await click('ai');
   assert.ok(await page.evaluate(()=>{
-    const feed=document.getElementById('feed'),face=feed.querySelector('.buddy svg[data-lucide]').getBoundingClientRect();
-    return feed.scrollTop===0&&face.top>=feed.getBoundingClientRect().top&&face.bottom<=feed.getBoundingClientRect().bottom;
+    const feed=document.getElementById('feed'),icons=[...feed.querySelectorAll('.chatRoute svg[data-lucide]')];
+    const frame=feed.getBoundingClientRect(),control=document.querySelector('.holdVoice');
+    return feed.scrollTop===0&&icons.length===2&&icons.every(icon=>{
+      const rect=icon.getBoundingClientRect();
+      return rect.height>0&&rect.top>=frame.top&&rect.bottom<=frame.bottom;
+    })&&control.scrollWidth<=control.clientWidth+1&&control.getBoundingClientRect().bottom<=innerHeight;
   }));
 },{width:320,height:645});
 regression('系统分享报价单图：选目的地、折算份数并保存，原文及个人信息不入库、不建订单',async({page,click,fill,text,$})=>{

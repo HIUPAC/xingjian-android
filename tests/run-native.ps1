@@ -34,13 +34,13 @@ $jars = @(
     Find-XingjianJar 'com.squareup.okio' 'okio' '1.17.2'
 )
 $sources = Join-Path (Split-Path -Parent $PSScriptRoot) 'app\src\main\java\cn\xingjian\local'
-$names = @('SecureMiMo', 'AmapClient', 'GuideReader', 'AlertPlan', 'OfferQuery', 'WebFares', 'OpenInventory', 'BillTable', 'VisitAtlas', 'VisitEvidence', 'AlbumPdf', 'AlbumRules', 'FramePrint')
+$names = @('SecureMiMo', 'VoiceClip', 'AmapClient', 'GuideReader', 'AlertPlan', 'OfferQuery', 'WebFares', 'OpenInventory', 'BillTable', 'VisitAtlas', 'VisitEvidence', 'AlbumPdf', 'AlbumRules', 'FramePrint')
 $assets=Join-Path (Split-Path -Parent $PSScriptRoot) 'app\src\main\assets'
 $files = foreach ($name in $names) {
     Join-Path $sources "$name.java"
     Join-Path $PSScriptRoot "$($name)Test.java"
 }
-foreach($extra in 'TravelAction','McpWire','PhoneReturn','PlatformLinks','PublicTickets','OpenStay','ProductPage','BrekRates','FxReference','NativeGlass','RoomPicks'){
+foreach($extra in 'TravelAction','McpWire','PhoneReturn','PlatformLinks','PublicTickets','OpenStay','ProductPage','BrekRates','FxReference','NativeGlass','RoomPicks','VoiceTurn'){
     $files += Join-Path $sources "$extra.java"
 }
 if($ReadOnlySmoke) { $files += Join-Path $PSScriptRoot 'PublicRatesSmoke.java' }

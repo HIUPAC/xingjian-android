@@ -8,7 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.CalendarContract;
-import android.speech.RecognizerIntent;
+import android.view.MotionEvent;
 import android.content.ClipboardManager;
 import android.content.ClipData;
 import java.util.ArrayList;
@@ -27,7 +27,7 @@ import java.util.concurrent.*;
 
 public final class MainActivity extends Activity {
     private static final String ROOT = "https://appassets.androidplatform.net/";
-    private static final int OPEN = 1, SAVE = 2, PHOTO = 3, SPEECH = 4, HTML = 5, ICS = 6, TICKETS = 7, NOTIFICATIONS = 8, PRICES = 9, PORTRAIT = 10,
+    private static final int OPEN = 1, SAVE = 2, PHOTO = 3, HTML = 5, ICS = 6, TICKETS = 7, NOTIFICATIONS = 8, PRICES = 9, PORTRAIT = 10,
             MEMORY_PHOTOS = 21, STAMP_PNG = 22, PORTABLE = 23, MEMO = 24, LIMIT = 4 * 1024 * 1024;
     static final Object FILE_LOCK = new Object();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private long lastInteraction, lastSubmit;
     private WebView web;
     private SecureMiMo ai, amap;
+    private VoiceInput voice;
     private final ExecutorService network = Executors.newFixedThreadPool(3);
     private final ExecutorService vision = Executors.newSingleThreadExecutor();
     private OfferService offers;
@@ -79,6 +80,9 @@ public final class MainActivity extends Activity {
         FrameLayout frame = chrome = new FrameLayout(this);
         web = new WebView(this);
         web.setFilterTouchesWhenObscured(true);
+        voice = new VoiceInput(this, ai,
+                () -> foreground && ready && localPage() && web.isShown() && !requesting,
+                this::notifyPage, network);
         frame.setBackgroundColor(Color.WHITE);
         frame.addView(web);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -105,6 +109,7 @@ public final class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                voice.cancel(false);
                 way.stop();
                 enableHours=-1;asking=0;omit="";
                 bills.reset();
@@ -135,11 +140,11 @@ public final class MainActivity extends Activity {
                     }
                     String mime = switch (name) {
                         case "index.html" -> "text/html";
-                        case "app.css", "weekend.css", "ledger.css", "cashbook.css", "changes.css", "sunrise.css", "journey.css", "local.css", "glass-base.css", "glass.css", "folio.css", "postbook.css", "trail.css", "lens.css" -> "text/css";
+                        case "app.css", "weekend.css", "ledger.css", "cashbook.css", "changes.css", "sunrise.css", "journey.css", "local.css", "glass-base.css", "glass.css", "folio.css", "postbook.css", "trail.css", "lens.css", "voice.css" -> "text/css";
                         case "coast.png", "postcards.png", "camp.png", "beacon.png" -> "image/png";
                         case "sun.svg" -> "image/svg+xml";
                         case "song.woff2", "fang.woff2", "wenkai.woff2" -> "font/woff2";
-                        case "planner.js", "maps.js", "assistant.js", "imports.js", "views.js", "atlas.js",
+                        case "planner.js", "maps.js", "assistant.js", "voice.js", "imports.js", "views.js", "atlas.js",
                                 "areas.js", "regions.js", "portrait.js", "passport.js", "postage.js", "postbook.js", "trailcities.js", "trailearth.js", "travelmap.js", "footprints.js", "souvenir.js", "reel.js", "lens.js", "postshare.js", "app.js", "store.js", "icons.js", "weekend.js", "ledger.js", "receipts.js", "cashbook.js", "changes.js",
                                 "tickets.js", "orders.js", "reminders.js", "advisor.js", "fares.js", "quotes.js", "rates.js", "inventory.js", "bookings.js", "live.js", "mix.js", "market.js",
                                 "guidance.js", "motion.js", "glass-kit.js", "glass.js" -> "application/javascript";
@@ -157,6 +162,16 @@ public final class MainActivity extends Activity {
         web.loadUrl(ROOT + "index.html");
     }
 
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (voice != null) voice.touch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (voice != null) voice.cancel(true);
+    }
+
     @Override public void onUserInteraction() {
         super.onUserInteraction();
         lastInteraction = SystemClock.elapsedRealtime();
@@ -165,7 +180,10 @@ public final class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         foreground = focused;
-        if (!focused) lastInteraction = 0;
+        if (!focused) {
+            lastInteraction = 0;
+            if (voice != null) voice.cancel(true);
+        }
         else if(way!=null){way.resume();startIfGranted();}
     }
 
@@ -181,6 +199,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         foreground = false;
+        voice.cancel(true);
         priceGrant = 0;
         lastInteraction = 0;
         VisitService.detach(trailChanged);
@@ -195,6 +214,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        voice.cancel(true);
         setIntent(intent);
         if (ready) receiveText();
     }
@@ -423,6 +443,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(requestCode,permissions,results);
+        if(requestCode==VoiceInput.PERMISSION){voice.permissionResult();return;}
         if(requestCode==AlbumController.REQUEST){roll.permissionResult();return;}
         if(requestCode==NOTIFICATIONS)syncAlerts();
         if(requestCode==WayLocation.PERMISSION)way.granted();
@@ -713,11 +734,27 @@ public final class MainActivity extends Activity {
             open(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("image/*"),PHOTO);
         }
-        @JavascriptInterface public void speech() {
-            open(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT,"说出你的旅行想法"), SPEECH);
+        @JavascriptInterface public boolean hasMicrophoneAccess() { return voice.permitted(); }
+        @JavascriptInterface public void microphone() { externalAction(voice::permission); }
+        @JavascriptInterface public void voiceStart(int id) {
+            runOnUiThread(() -> voice.start(id, false));
+        }
+        @JavascriptInterface public void voiceTap(int id) {
+            externalAction(() -> voice.start(id, true));
+        }
+        @JavascriptInterface public void voiceFinish(int id, String mode, String context) {
+            if ("done".equals(mode)) externalAction(() -> voice.finish(id, "done", ""));
+            else runOnUiThread(() -> voice.finish(id, mode, context));
+        }
+        @JavascriptInterface public void voiceDrop(int id) {
+            runOnUiThread(() -> voice.drop(id));
+        }
+        @JavascriptInterface public void askVoice(int id) {
+            runOnUiThread(() -> {
+                String prompt = voice.take(id);
+                if (prompt != null) beginAsk(prompt, true);
+                else if (!requesting) notifyPage("failure","语音发送已取消，文字留在输入框中。");
+            });
         }
         @JavascriptInterface public void copy(String text) {
             if (text == null || text.length()>64000) return;
@@ -807,7 +844,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void ask(String prompt) {
             runOnUiThread(() -> beginAsk(prompt,false));
         }
-        private void beginAsk(String prompt,boolean approvedBudget) {
+        private void beginAsk(String prompt,boolean approvedAction) {
             // Do not deliver a duplicate failure into the first request's reply slot.
             if (!localPage() || requesting) return;
             if (!ready || !foreground || !web.isShown()) {
@@ -829,7 +866,7 @@ public final class MainActivity extends Activity {
             web.evaluateJavascript("navigator.userActivation ? navigator.userActivation.isActive : null", active -> {
                 if (ticket != generation || !requesting) return;
                 if (!localPage() || !ready || !foreground || !web.isShown()
-                        || !(approvedBudget || "true".equals(active) || ("null".equals(active) && recentInput))) {
+                        || !(approvedAction || "true".equals(active) || ("null".equals(active) && recentInput))) {
                     complete(ticket,"failure","请在行笺页面点击发送或提取。"); return;
                 }
                 lastSubmit = SystemClock.elapsedRealtime();
@@ -989,13 +1026,6 @@ public final class MainActivity extends Activity {
         super.onActivityResult(code,result,intent);
         if(code==MEMORY_PHOTOS){receiveMemories(result,intent);return;}
         if(bills.result(code,result,intent))return;
-        if (code == SPEECH) {
-            if (result == RESULT_OK && intent != null) {
-                ArrayList<String> lines = intent.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-                if (lines != null && !lines.isEmpty()) notifyPage("speech",lines.get(0));
-            }
-            return;
-        }
         if (code == PORTRAIT) {
             if (result == RESULT_OK && intent != null && intent.getData() != null) {
                 Uri chosen = intent.getData();
@@ -1083,6 +1113,7 @@ public final class MainActivity extends Activity {
         requesting = false;
         generation++;
         VisitService.detach(trailChanged);
+        voice.destroy();
         bills.destroy();
         io.shutdownNow();
         way.stop();
